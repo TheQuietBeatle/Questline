@@ -172,6 +172,28 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "kind", "title", "summaryText", "items", "createdAt"]
+    },
+    "ProjectIdea": {
+      "title": "ProjectIdea",
+      "description": "A coding, hardware, or creative project to build.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "stack": { "type": "string", "maxLength": 140 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "status": { "type": "string", "enum": ["idea", "building", "built"] },
+        "progress": { "type": "integer" },
+        "url": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "category", "stack", "difficulty",
+        "status", "progress", "url", "notes", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -206,6 +228,10 @@
     "/users/{userId}/aiInsights/{insightId}": {
       "schema": { "$ref": "#/entities/AiInsight" },
       "description": "Owner-only saved AI quest briefings and suggestions."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectIdea" },
+      "description": "Owner-only projects to build with links and progress."
     }
   }
 }

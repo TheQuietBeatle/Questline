@@ -17,6 +17,9 @@ import type {
   InventoryCategory,
   InventoryCondition,
   InventoryItem,
+  ProjectDifficulty,
+  ProjectIdea,
+  ProjectStatus,
   QuickCreateKind,
   ScheduleEvent,
 } from '../types';
@@ -37,6 +40,7 @@ export interface DrawerTarget {
     | BookEntry
     | CertificateGoal
     | AssignmentTask
+    | ProjectIdea
     | null;
   defaultDate?: string;
 }
@@ -51,6 +55,7 @@ export function EntityFormDrawer({
   onSubmitBook,
   onSubmitCertificate,
   onSubmitAssignment,
+  onSubmitProject,
 }: {
   target: DrawerTarget | null;
   characters: CharacterSheet[];
@@ -61,6 +66,7 @@ export function EntityFormDrawer({
   onSubmitBook: (data: Partial<BookEntry> & { title: string }, id?: string) => Promise<void>;
   onSubmitCertificate: (data: Partial<CertificateGoal> & { title: string }, id?: string) => Promise<void>;
   onSubmitAssignment: (data: Partial<AssignmentTask> & { title: string }, id?: string) => Promise<void>;
+  onSubmitProject: (data: Partial<ProjectIdea> & { title: string }, id?: string) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -144,6 +150,16 @@ export function EntityFormDrawer({
   const [asgProgress, setAsgProgress] = useState(0);
   const [asgNotes, setAsgNotes] = useState('');
 
+  // Project state
+  const [projTitle, setProjTitle] = useState('');
+  const [projCategory, setProjCategory] = useState('');
+  const [projStack, setProjStack] = useState('');
+  const [projDifficulty, setProjDifficulty] = useState<ProjectDifficulty>('intermediate');
+  const [projStatus, setProjStatus] = useState<ProjectStatus>('idea');
+  const [projProgress, setProjProgress] = useState(0);
+  const [projUrl, setProjUrl] = useState('');
+  const [projNotes, setProjNotes] = useState('');
+
   useEffect(() => {
     setError('');
     if (!target) return;
@@ -224,6 +240,16 @@ export function EntityFormDrawer({
       setAsgStatus(a?.status ?? 'todo');
       setAsgProgress(a?.progress ?? 0);
       setAsgNotes(a?.notes ?? '');
+    } else if (target.kind === 'project') {
+      const p = rec as ProjectIdea | undefined;
+      setProjTitle(p?.title ?? '');
+      setProjCategory(p?.category ?? '');
+      setProjStack(p?.stack ?? '');
+      setProjDifficulty(p?.difficulty ?? 'intermediate');
+      setProjStatus(p?.status ?? 'idea');
+      setProjProgress(p?.progress ?? 0);
+      setProjUrl(p?.url ?? '');
+      setProjNotes(p?.notes ?? '');
     }
   }, [target]);
 
@@ -237,6 +263,7 @@ export function EntityFormDrawer({
     book: isEdit ? 'Edit book' : 'New book',
     certificate: isEdit ? 'Edit certificate' : 'New certificate',
     assignment: isEdit ? 'Edit assignment / project' : 'New assignment / project',
+    project: isEdit ? 'Edit project' : 'New project to build',
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -347,6 +374,21 @@ export function EntityFormDrawer({
             status: asgStatus,
             progress: asgProgress,
             notes: asgNotes,
+          },
+          id,
+        );
+      } else if (target.kind === 'project') {
+        if (!projTitle.trim()) throw new Error('Project title is required.');
+        await onSubmitProject(
+          {
+            title: projTitle,
+            category: projCategory,
+            stack: projStack,
+            difficulty: projDifficulty,
+            status: projStatus,
+            progress: projProgress,
+            url: projUrl,
+            notes: projNotes,
           },
           id,
         );
@@ -757,6 +799,55 @@ export function EntityFormDrawer({
             <div>
               <FieldLabel>Notes</FieldLabel>
               <textarea className={`${inputCls} min-h-[80px]`} value={asgNotes} onChange={(e) => setAsgNotes(e.target.value)} maxLength={1500} />
+            </div>
+          </>
+        )}
+
+        {target.kind === 'project' && (
+          <>
+            <div>
+              <FieldLabel>Project title *</FieldLabel>
+              <input className={inputCls} value={projTitle} onChange={(e) => setProjTitle(e.target.value)} placeholder="AI Study Buddy, Prop Scanner..." maxLength={140} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <FieldLabel>Category</FieldLabel>
+                <input className={inputCls} value={projCategory} onChange={(e) => setProjCategory(e.target.value)} placeholder="Web App, AI, Hardware" maxLength={60} />
+              </div>
+              <div>
+                <FieldLabel>Tech stack</FieldLabel>
+                <input className={inputCls} value={projStack} onChange={(e) => setProjStack(e.target.value)} placeholder="React, Python, ESP32" maxLength={160} />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <FieldLabel>Difficulty</FieldLabel>
+                <select className={inputCls} value={projDifficulty} onChange={(e) => setProjDifficulty(e.target.value as ProjectDifficulty)}>
+                  <option value="beginner">Beginner</option>
+                  <option value="intermediate">Intermediate</option>
+                  <option value="advanced">Advanced</option>
+                </select>
+              </div>
+              <div>
+                <FieldLabel>Status</FieldLabel>
+                <select className={inputCls} value={projStatus} onChange={(e) => setProjStatus(e.target.value as ProjectStatus)}>
+                  <option value="idea">Idea</option>
+                  <option value="building">Building</option>
+                  <option value="built">Built</option>
+                </select>
+              </div>
+              <div>
+                <FieldLabel>Progress %</FieldLabel>
+                <input className={inputCls} type="number" min={0} max={100} value={projProgress} onChange={(e) => setProjProgress(Number(e.target.value))} />
+              </div>
+            </div>
+            <div>
+              <FieldLabel>Reference link (https://)</FieldLabel>
+              <input className={inputCls} type="url" value={projUrl} onChange={(e) => setProjUrl(e.target.value)} placeholder="https://github.com/..." maxLength={500} />
+            </div>
+            <div>
+              <FieldLabel>Notes</FieldLabel>
+              <textarea className={`${inputCls} min-h-[80px]`} value={projNotes} onChange={(e) => setProjNotes(e.target.value)} maxLength={1500} />
             </div>
           </>
         )}

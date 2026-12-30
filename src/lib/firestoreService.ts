@@ -36,6 +36,8 @@ import {
   INVENTORY_CATEGORIES,
   INVENTORY_CONDITIONS,
   makeDocId,
+  PROJECT_DIFFICULTIES,
+  PROJECT_STATUSES,
 } from './validation';
 import { todayStr } from './dates';
 import { buildSampleStarterData } from './sampleData';
@@ -47,6 +49,7 @@ import type {
   CertificateGoal,
   CharacterSheet,
   InventoryItem,
+  ProjectIdea,
   ScheduleEvent,
   UserProfile,
   WorkspaceData,
@@ -89,13 +92,14 @@ async function fetchOwnerSubcollection<T>(uid: string, sub: string, maxRows = 10
 }
 
 export async function loadWorkspaceData(uid: string): Promise<WorkspaceData> {
-  const [characters, inventory, events, books, certificates, assignments, aiInsights] =
+  const [characters, inventory, events, books, certificates, projects, assignments, aiInsights] =
     await Promise.all([
       fetchOwnerSubcollection<CharacterSheet>(uid, 'characters', 50),
       fetchOwnerSubcollection<InventoryItem>(uid, 'inventory', 150),
       fetchOwnerSubcollection<ScheduleEvent>(uid, 'events', 100),
       fetchOwnerSubcollection<BookEntry>(uid, 'books', 100),
       fetchOwnerSubcollection<CertificateGoal>(uid, 'certificates', 60),
+      fetchOwnerSubcollection<ProjectIdea>(uid, 'projects', 100),
       fetchOwnerSubcollection<AssignmentTask>(uid, 'assignments', 120),
       fetchOwnerSubcollection<AiInsight>(uid, 'aiInsights', 20),
     ]);
@@ -110,6 +114,11 @@ export async function loadWorkspaceData(uid: string): Promise<WorkspaceData> {
       if (a.targetDate) return -1;
       if (b.targetDate) return 1;
       return a.title.localeCompare(b.title);
+    }),
+    projects: projects.sort((a, b) => {
+      const rank = (s: ProjectIdea['status']) => (s === 'building' ? 0 : s === 'idea' ? 1 : 2);
+      const diff = rank(a.status) - rank(b.status);
+      return diff !== 0 ? diff : a.title.localeCompare(b.title);
     }),
     assignments: assignments.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
     aiInsights: aiInsights.sort((a, b) => {
@@ -170,6 +179,14 @@ export async function seedSampleWorkspace(uid: string): Promise<void> {
     for (const a of sample.assignments) {
       const { id, ...rest } = a;
       batch.set(doc(db, 'users', uid, 'assignments', id), {
+        ...rest,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    for (const p of sample.projects) {
+      const { id, ...rest } = p;
+      batch.set(doc(db, 'users', uid, 'projects', id), {
         ...rest,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -592,6 +609,99 @@ export async function updateAssignmentStatus(
   try {
     await updateDoc(doc(db, 'users', uid, 'assignments', id), {
       status: cleanEnum(status, ASSIGNMENT_STATUSES, 'todo'),
+      progress: cleanInt(progress, 0, 100, 0),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Projects to Build ---
+export async function saveProject(
+  uid: string,
+  input: Partial<ProjectIdea> & { title: string },
+  existingId?: string,
+): Promise<string> {
+  const id = existingId && cleanId(existingId) ? existingId : makeDocId('proj');
+  const path = `users/${uid}/projects/${id}`;
+  const payload = {
+    title: cleanText(input.title, 140, 'Untitled Project'),
+    category: cleanText(input.category, 60, ''),
+    stack: cleanText(input.stack, 140, ''),
+    difficulty: cleanEnum(input.difficulty, PROJECT_DIFFICULTIES, 'intermediate'),
+    status: cleanEnum(input.status, PROJECT_STATUSES, 'idea'),
+    progress: cleanInt(input.progress, 0, 100, 0),
+    url: cleanSafeUrl(input.url, 500),
+    notes: cleanText(input.notes, 1500, ''),
+  };
+
+  try {
+    const ref = doc(db, 'users', uid, 'projects', id);
+    if (existingId) {
+      await updateDoc(ref, { ...payload, updatedAt: serverTimestamp() });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function batchAddProjects(
+  uid: string,
+  items: Array<{
+    title: string;
+    category: string;
+    stack: string;
+    difficulty: ProjectIdea['difficulty'];
+    url: string;
+    notes: string;
+  }>,
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const path = `users/${uid}/projects`;
+  try {
+    const batch = writeBatch(db);
+    for (const item of items.slice(0, 40)) {
+      const id = makeDocId('proj');
+      batch.set(doc(db, 'users', uid, 'projects', id), {
+        ownerId: uid,
+        title: cleanText(item.title, 140, 'Untitled Project'),
+        category: cleanText(item.category, 60, ''),
+        stack: cleanText(item.stack, 140, ''),
+        difficulty: cleanEnum(item.difficulty, PROJECT_DIFFICULTIES, 'intermediate'),
+        status: 'idea',
+        progress: 0,
+        url: cleanSafeUrl(item.url, 500),
+        notes: cleanText(item.notes, 1500, ''),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return Math.min(items.length, 40);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function updateProjectStatusProgress(
+  uid: string,
+  id: string,
+  status: ProjectIdea['status'],
+  progress: number,
+): Promise<void> {
+  const path = `users/${uid}/projects/${id}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'projects', id), {
+      status: cleanEnum(status, PROJECT_STATUSES, 'idea'),
       progress: cleanInt(progress, 0, 100, 0),
       updatedAt: serverTimestamp(),
     });

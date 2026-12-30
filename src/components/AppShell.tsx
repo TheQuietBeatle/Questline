@@ -5,6 +5,7 @@ import {
   BookOpen,
   CalendarDays,
   CheckSquare,
+  Code2,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ const NAV_GROUPS: Array<{
     label: 'Life & Study',
     items: [
       { id: 'assignments', label: 'Assignments', icon: CheckSquare },
+      { id: 'projects', label: 'Projects', icon: Code2 },
       { id: 'certificates', label: 'Certificates', icon: Award },
       { id: 'books', label: 'Books', icon: BookOpen },
     ],
@@ -55,6 +57,7 @@ const SECTION_LABELS: Record<NavSection, { group: string; title: string }> = {
   inventory: { group: 'LARP Kit', title: 'Inventory' },
   events: { group: 'LARP Kit', title: 'Events' },
   assignments: { group: 'Life & Study', title: 'Assignments' },
+  projects: { group: 'Life & Study', title: 'Projects' },
   certificates: { group: 'Life & Study', title: 'Certificates' },
   books: { group: 'Life & Study', title: 'Books' },
 };
@@ -64,6 +67,7 @@ const QUICK_CREATE_OPTIONS: Array<{ kind: QuickCreateKind; label: string }> = [
   { kind: 'inventory', label: 'New gear item' },
   { kind: 'event', label: 'New event' },
   { kind: 'assignment', label: 'New assignment / project' },
+  { kind: 'project', label: 'New project to build' },
   { kind: 'certificate', label: 'New certificate goal' },
   { kind: 'book', label: 'New book' },
 ];

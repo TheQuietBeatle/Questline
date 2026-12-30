@@ -7,6 +7,7 @@ export type NavSection =
   | 'events'
   | 'books'
   | 'certificates'
+  | 'projects'
   | 'assignments'
   | 'calendar'
   | 'advisor';
@@ -189,12 +190,40 @@ export interface ParsedCertificateItem {
   notes: string;
 }
 
+export type ProjectDifficulty = 'beginner' | 'intermediate' | 'advanced';
+export type ProjectStatus = 'idea' | 'building' | 'built';
+
+export interface ProjectIdea {
+  id: string;
+  ownerId: string;
+  title: string;
+  category: string;
+  stack: string;
+  difficulty: ProjectDifficulty;
+  status: ProjectStatus;
+  progress: number;
+  url: string;
+  notes: string;
+  createdAt?: Timestamp | Date;
+  updatedAt?: Timestamp | Date;
+}
+
+export interface ParsedProjectItem {
+  title: string;
+  category: string;
+  stack: string;
+  difficulty: ProjectDifficulty;
+  url: string;
+  notes: string;
+}
+
 export interface WorkspaceData {
   characters: CharacterSheet[];
   inventory: InventoryItem[];
   events: ScheduleEvent[];
   books: BookEntry[];
   certificates: CertificateGoal[];
+  projects: ProjectIdea[];
   assignments: AssignmentTask[];
   aiInsights: AiInsight[];
 }
@@ -205,4 +234,5 @@ export type QuickCreateKind =
   | 'event'
   | 'book'
   | 'certificate'
+  | 'project'
   | 'assignment';

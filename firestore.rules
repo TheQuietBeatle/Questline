@@ -178,6 +178,20 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidProjectIdea(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() <= 60
+        && data.stack is string && data.stack.size() <= 140
+        && data.difficulty in ['beginner', 'intermediate', 'advanced']
+        && data.status in ['idea', 'building', 'built']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && isValidSafeUrl(data.url)
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 4. User Root Document & Owner-Scoped Subcollections
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -409,6 +423,38 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(insightId) && isVerifiedOwner(userId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(projectId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'category', 'stack', 'difficulty',
+            'status', 'progress', 'url', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'category', 'stack', 'difficulty',
+            'status', 'progress', 'url', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidProjectIdea(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(projectId)
+          && isVerifiedOwner(userId)
+          && isValidProjectIdea(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'stack', 'difficulty',
+              'status', 'progress', 'url', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(projectId) && isVerifiedOwner(userId);
       }
     }
   }

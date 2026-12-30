@@ -282,6 +282,75 @@ app.post('/api/ai/parse-certificates', async (req: Request, res: Response) => {
   }
 });
 
+app.post('/api/ai/parse-projects', async (req: Request, res: Response) => {
+  if (!ensureApiKey(res)) return;
+  try {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 24000) : '';
+    if (!rawText) {
+      res.status(400).json({ error: 'Paste a list of project ideas to extract.' });
+      return;
+    }
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_NAME,
+      input: [
+        'Extract every distinct coding, AI, hardware, or creative project idea mentioned in the text below.',
+        'Rules:',
+        '- Preserve exact https:// URLs from the text whenever a link is attached to that project. Do NOT invent or guess URLs; if none is listed, set url to "".',
+        '- Deduplicate items referring to the same project.',
+        '- Keep category short (e.g., "AI Agents", "Web App", "Robotics", "Data", "CLI", "Automation", "Game Dev").',
+        '- Keep stack concise (comma-separated tools/languages if mentioned, or a sensible short guess based on the text, max 80 chars).',
+        '- Set difficulty to exactly one of: "beginner", "intermediate", "advanced".',
+        '- Keep notes to one crisp sentence explaining what to build or key features.',
+        'Text to parse:',
+        rawText,
+      ].join('\n'),
+      system_instruction:
+        'You accurately parse pasted markdown notes, reels, and lists into structured project-to-build tracker rows without inventing fake URLs.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            projects: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  category: { type: 'string' },
+                  stack: { type: 'string' },
+                  difficulty: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'] },
+                  url: { type: 'string' },
+                  notes: { type: 'string' },
+                },
+                required: ['title', 'category', 'stack', 'difficulty', 'url', 'notes'],
+              },
+            },
+          },
+          required: ['projects'],
+        },
+      },
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
+      return;
+    }
+
+    const parsed = JSON.parse(text);
+    const items = Array.isArray(parsed?.projects) ? parsed.projects : [];
+    res.json({ projects: items });
+  } catch (err) {
+    const { status, message } = extractErrorMessage(err);
+    res.status(status).json({ error: message });
+  }
+});
+
 async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(__dirname, 'dist');

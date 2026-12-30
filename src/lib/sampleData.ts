@@ -5,6 +5,7 @@ import type {
   CertificateGoal,
   CharacterSheet,
   InventoryItem,
+  ProjectIdea,
   ScheduleEvent,
 } from '../types';
 
@@ -431,5 +432,32 @@ export function buildSampleStarterData(ownerId: string) {
     },
   ];
 
-  return { characters, inventory, events, books, certificates, assignments };
+  const projects: Array<Omit<ProjectIdea, 'createdAt' | 'updatedAt'>> = [
+    {
+      id: 'proj_larp_prop_scanner',
+      ownerId,
+      title: 'LARP Kit QR Inventory Tagging App',
+      category: 'Web App',
+      stack: 'React, Firebase, Tailwind',
+      difficulty: 'beginner',
+      status: 'building',
+      progress: 45,
+      url: '',
+      notes: 'Printable QR labels for gear trunks that pull up condition notes.',
+    },
+    {
+      id: 'proj_agent_study_buddy',
+      ownerId,
+      title: 'Autonomous Syllabus & Flashcard Agent',
+      category: 'AI Agents',
+      stack: 'Python, Gemini API, MCP',
+      difficulty: 'intermediate',
+      status: 'idea',
+      progress: 0,
+      url: '',
+      notes: 'Ingests course PDFs and generates weekly practice quiz decks.',
+    },
+  ];
+
+  return { characters, inventory, events, books, certificates, projects, assignments };
 }

@@ -5,6 +5,7 @@ import type {
   CharacterSheet,
   InventoryItem,
   ParsedCertificateItem,
+  ParsedProjectItem,
   WorkspaceData,
 } from '../types';
 
@@ -49,6 +50,14 @@ function summarizeContext(data: WorkspaceData) {
       progressPct: c.progress,
       hoursLogged: c.hoursLogged,
       targetDate: c.targetDate,
+    })),
+    projects: data.projects.slice(0, 15).map((p) => ({
+      title: p.title,
+      category: p.category,
+      stack: p.stack,
+      difficulty: p.difficulty,
+      status: p.status,
+      progressPct: p.progress,
     })),
     assignments: data.assignments.slice(0, 20).map((a) => ({
       title: a.title,
@@ -117,6 +126,14 @@ export function parseCertificatesFromText(text: string): Promise<{
   certificates: ParsedCertificateItem[];
 }> {
   return postJson<{ certificates: ParsedCertificateItem[] }>('/api/ai/parse-certificates', {
+    text,
+  });
+}
+
+export function parseProjectsFromText(text: string): Promise<{
+  projects: ParsedProjectItem[];
+}> {
+  return postJson<{ projects: ParsedProjectItem[] }>('/api/ai/parse-projects', {
     text,
   });
 }

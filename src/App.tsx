@@ -13,6 +13,7 @@ import {
 import { auth, googleProvider, testConnection } from './lib/firebase';
 import {
   batchAddCertificates,
+  batchAddProjects,
   deleteOwnerItem,
   ensureUserProfile,
   loadWorkspaceData,
@@ -23,6 +24,7 @@ import {
   saveCharacter,
   saveEvent,
   saveInventoryItem,
+  saveProject,
   seedSampleWorkspace,
   toggleCertificateEarned,
   toggleInventoryPacked,
@@ -31,6 +33,7 @@ import {
   updateCertificateProgress,
   updateCharacterVitals,
   updateEventStatus,
+  updateProjectStatusProgress,
 } from './lib/firestoreService';
 import { fetchQuestBriefing } from './lib/aiClient';
 import type {
@@ -44,6 +47,8 @@ import type {
   InventoryItem,
   NavSection,
   ParsedCertificateItem,
+  ParsedProjectItem,
+  ProjectIdea,
   QuickCreateKind,
   ScheduleEvent,
   UserProfile,
@@ -59,6 +64,7 @@ import { EventsView } from './components/EventsView';
 import { BooksView } from './components/BooksView';
 import { CertificatesView } from './components/CertificatesView';
 import { AssignmentsView } from './components/AssignmentsView';
+import { ProjectsView } from './components/ProjectsView';
 import { RollingCalendar } from './components/RollingCalendar';
 import { AdvisorView } from './components/AdvisorView';
 import { EntityFormDrawer, type DrawerTarget } from './components/EntityFormDrawer';
@@ -71,6 +77,7 @@ const EMPTY_DATA: WorkspaceData = {
   books: [],
   certificates: [],
   assignments: [],
+  projects: [],
   aiInsights: [],
 };
 
@@ -253,6 +260,13 @@ function QuestlineApp() {
     showToast(id ? 'Task updated.' : 'Task created.');
   };
 
+  const submitProject = async (input: Partial<ProjectIdea> & { title: string }, id?: string) => {
+    if (!user) return;
+    await saveProject(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Project updated.' : 'Project added.');
+  };
+
   const handleUpdateVitals = async (char: CharacterSheet, hpDelta: number, energyDelta: number) => {
     if (!user) return;
     const nextHp = Math.max(0, Math.min(char.hpMax, char.hpCurrent + hpDelta));
@@ -361,6 +375,40 @@ function QuestlineApp() {
     await updateAssignmentStatus(user.uid, task.id, nextStatus, nextProgress);
   };
 
+  const handleToggleProjectBuilt = async (proj: ProjectIdea) => {
+    if (!user) return;
+    const nextBuilt = proj.status !== 'built';
+    const nextStatus = nextBuilt ? 'built' : 'idea';
+    const nextProgress = nextBuilt ? 100 : 0;
+    setData((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === proj.id ? { ...p, status: nextStatus, progress: nextProgress } : p,
+      ),
+    }));
+    await updateProjectStatusProgress(user.uid, proj.id, nextStatus, nextProgress);
+  };
+
+  const handleBumpProjectProgress = async (proj: ProjectIdea, delta: number) => {
+    if (!user) return;
+    const nextProgress = Math.max(0, Math.min(100, proj.progress + delta));
+    const nextStatus = nextProgress >= 100 ? 'built' : 'building';
+    setData((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === proj.id ? { ...p, status: nextStatus, progress: nextProgress } : p,
+      ),
+    }));
+    await updateProjectStatusProgress(user.uid, proj.id, nextStatus, nextProgress);
+  };
+
+  const handleBatchAddProjects = async (items: ParsedProjectItem[]) => {
+    if (!user) return;
+    const count = await batchAddProjects(user.uid, items);
+    await refreshAll(user.uid);
+    showToast(`Added ${count} project${count === 1 ? '' : 's'} to your build list.`);
+  };
+
   const requestDelete = (sub: string, id: string, label: string) => {
     if (!user) return;
     setConfirmDelete({
@@ -397,6 +445,7 @@ function QuestlineApp() {
     inventory: data.inventory.length,
     events: data.events.filter((e) => e.status !== 'done').length,
     assignments: data.assignments.filter((a) => a.status !== 'done').length,
+    projects: data.projects.filter((p) => p.status !== 'built').length,
     certificates: data.certificates.filter((c) => c.status !== 'earned').length,
     books: data.books.filter((b) => b.status === 'reading').length,
   };
@@ -505,6 +554,18 @@ function QuestlineApp() {
             />
           )}
 
+          {activeNav === 'projects' && (
+            <ProjectsView
+              projects={data.projects}
+              onCreate={() => openQuickCreate('project')}
+              onEdit={(proj) => setDrawer({ kind: 'project', record: proj })}
+              onDelete={(proj) => requestDelete('projects', proj.id, proj.title)}
+              onToggleBuilt={handleToggleProjectBuilt}
+              onBumpProgress={handleBumpProjectProgress}
+              onBatchAdd={handleBatchAddProjects}
+            />
+          )}
+
           {activeNav === 'calendar' && (
             <RollingCalendar
               data={data}
@@ -544,6 +605,7 @@ function QuestlineApp() {
         onSubmitBook={submitBook}
         onSubmitCertificate={submitCertificate}
         onSubmitAssignment={submitAssignment}
+        onSubmitProject={submitProject}
       />
 
       {/* Non-blocking confirm delete modal */}

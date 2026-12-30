@@ -10,6 +10,8 @@ import type {
   EventType,
   InventoryCategory,
   InventoryCondition,
+  ProjectDifficulty,
+  ProjectStatus,
 } from '../types';
 
 const ID_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -105,3 +107,5 @@ export const CERT_STATUSES: readonly CertificateStatus[] = ['wishlist', 'studyin
 export const ASSIGNMENT_SCOPES: readonly AssignmentScope[] = ['class', 'personal'];
 export const ASSIGNMENT_PRIORITIES: readonly AssignmentPriority[] = ['low', 'medium', 'high'];
 export const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = ['todo', 'in_progress', 'done'];
+export const PROJECT_DIFFICULTIES: readonly ProjectDifficulty[] = ['beginner', 'intermediate', 'advanced'];
+export const PROJECT_STATUSES: readonly ProjectStatus[] = ['idea', 'building', 'built'];
