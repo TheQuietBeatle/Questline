@@ -1,0 +1,6 @@
+{
+  "name": "Questline",
+  "description": "Personal LARP character, inventory, event, reading, certificate, and deadline tracker with a 30-day calendar and AI quest advisor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

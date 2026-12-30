@@ -1,0 +1,311 @@
+import 'dotenv/config';
+import express, { type Request, type Response } from 'express';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+
+app.use(express.json({ limit: '1mb' }));
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+});
+
+const MODEL_NAME = 'gemini-helium';
+
+function ensureApiKey(res: Response): boolean {
+  if (!process.env.GEMINI_API_KEY) {
+    res.status(503).json({
+      error: 'Gemini API key is not configured. Check your Settings > Secrets panel.',
+    });
+    return false;
+  }
+  return true;
+}
+
+function safeJsonTruncate(value: unknown, maxChars = 14000): string {
+  const str = JSON.stringify(value ?? {});
+  return str.length > maxChars ? str.slice(0, maxChars) : str;
+}
+
+function extractErrorMessage(err: unknown): { status: number; message: string } {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
+    return {
+      status: 429,
+      message: 'AI rate limit reached. Please wait a moment or check your API quota in Settings > Secrets.',
+    };
+  }
+  if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
+    return {
+      status: 403,
+      message: 'API key was rejected. Please verify your key in Settings > Secrets.',
+    };
+  }
+  return {
+    status: 500,
+    message: raw || 'Unable to reach AI advisor right now.',
+  };
+}
+
+app.post('/api/ai/briefing', async (req: Request, res: Response) => {
+  if (!ensureApiKey(res)) return;
+  try {
+    const contextJson = safeJsonTruncate(req.body?.context);
+    const focus = typeof req.body?.focus === 'string' ? req.body.focus.slice(0, 300) : 'overall balance';
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_NAME,
+      input: [
+        'Analyze this user\'s LARP and personal life tracker data and return a practical quest briefing.',
+        `Today's date: ${new Date().toISOString().slice(0, 10)}.`,
+        `Requested focus: ${focus}.`,
+        `Workspace snapshot JSON: ${contextJson}`,
+      ].join('\n'),
+      system_instruction:
+        'You are a concise, grounded personal planning assistant for a LARP player balancing character prep, gear inventory, events, reading, certificates, classes, and personal projects. Avoid cheesy roleplay jargon—write in clear, sharp everyday language with specific references to their real items, deadlines, and dates. Keep headlines under 10 words and every bullet concise and actionable.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            headline: { type: 'string' },
+            summary: { type: 'string' },
+            priorities: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+            suggestions: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+            larpPrepTip: { type: 'string' },
+            studyBalanceTip: { type: 'string' },
+          },
+          required: ['headline', 'summary', 'priorities', 'suggestions', 'larpPrepTip', 'studyBalanceTip'],
+        },
+      },
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
+      return;
+    }
+
+    const parsed = JSON.parse(text);
+    res.json(parsed);
+  } catch (err) {
+    const { status, message } = extractErrorMessage(err);
+    res.status(status).json({ error: message });
+  }
+});
+
+app.post('/api/ai/ask', async (req: Request, res: Response) => {
+  if (!ensureApiKey(res)) return;
+  try {
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 800) : '';
+    if (!question) {
+      res.status(400).json({ error: 'Please enter a question for the advisor.' });
+      return;
+    }
+    const contextJson = safeJsonTruncate(req.body?.context);
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_NAME,
+      input: [
+        `Today's date: ${new Date().toISOString().slice(0, 10)}.`,
+        `User question: ${question}`,
+        `Workspace snapshot JSON: ${contextJson}`,
+      ].join('\n'),
+      system_instruction:
+        'You are a sharp, helpful planning coach for someone juggling LARP campaigns, costume/gear prep, books, certificates, class assignments, and personal projects. Answer directly using concrete names, weights, progress numbers, and dates from their snapshot. Provide 3 to 5 clear action items.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            answer: { type: 'string' },
+            actionItems: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+          },
+          required: ['title', 'answer', 'actionItems'],
+        },
+      },
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
+      return;
+    }
+
+    res.json(JSON.parse(text));
+  } catch (err) {
+    const { status, message } = extractErrorMessage(err);
+    res.status(status).json({ error: message });
+  }
+});
+
+app.post('/api/ai/character-hooks', async (req: Request, res: Response) => {
+  if (!ensureApiKey(res)) return;
+  try {
+    const charJson = safeJsonTruncate(req.body?.character, 4000);
+    const inventoryJson = safeJsonTruncate(req.body?.inventory, 2500);
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_NAME,
+      input: [
+        'Suggest practical next-event plot hooks, personal side quests, and costume/prop upgrades for this LARP character.',
+        `Character JSON: ${charJson}`,
+        `Assigned Inventory JSON: ${inventoryJson}`,
+      ].join('\n'),
+      system_instruction:
+        'You help LARP players prepare memorable, grounded character arcs and physical kit upgrades. Return specific, practical ideas tied to the character role, faction, skills, and existing gear.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            hookSummary: { type: 'string' },
+            sideQuests: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+            propIdeas: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+          },
+          required: ['hookSummary', 'sideQuests', 'propIdeas'],
+        },
+      },
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
+      return;
+    }
+
+    res.json(JSON.parse(text));
+  } catch (err) {
+    const { status, message } = extractErrorMessage(err);
+    res.status(status).json({ error: message });
+  }
+});
+
+app.post('/api/ai/parse-certificates', async (req: Request, res: Response) => {
+  if (!ensureApiKey(res)) return;
+  try {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 24000) : '';
+    if (!rawText) {
+      res.status(400).json({ error: 'Paste a list of courses or certificates to extract.' });
+      return;
+    }
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_NAME,
+      input: [
+        'Extract every distinct course, job simulation, or certification mentioned in the text below.',
+        'Rules:',
+        '- Preserve exact https:// URLs from the text whenever a link is attached to that item. Do NOT invent or guess URLs; if an item has no explicit link in the text, set url to "".',
+        '- Deduplicate items that refer to the exact same course/certification (e.g., if a Claude Certification exam is listed twice, keep one clean entry with the best URL).',
+        '- Keep costNote short (e.g., "Free", "$100 exam", "$70.50 exam", "Free prep / Paid exam").',
+        '- Keep category short (e.g., "AI Agents", "Robotics", "Omniverse", "Data", "Cybersecurity", "Cloud", "Enterprise").',
+        '- Keep notes to one concise sentence summarizing what it covers or any caveats (e.g., whether a certificate is included).',
+        'Text to parse:',
+        rawText,
+      ].join('\n'),
+      system_instruction:
+        'You accurately parse pasted markdown notes and links into structured certificate tracker rows without inventing fake URLs or omitting real items.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            certificates: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  provider: { type: 'string' },
+                  category: { type: 'string' },
+                  url: { type: 'string' },
+                  costNote: { type: 'string' },
+                  notes: { type: 'string' },
+                },
+                required: ['title', 'provider', 'category', 'url', 'costNote', 'notes'],
+              },
+            },
+          },
+          required: ['certificates'],
+        },
+      },
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
+      return;
+    }
+
+    const parsed = JSON.parse(text);
+    const items = Array.isArray(parsed?.certificates) ? parsed.certificates : [];
+    res.json({ certificates: items });
+  } catch (err) {
+    const { status, message } = extractErrorMessage(err);
+    res.status(status).json({ error: message });
+  }
+});
+
+async function startServer() {
+  if (process.env.NODE_ENV === 'production') {
+    const distPath = path.resolve(__dirname, 'dist');
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
+  } else {
+    const { createServer } = await import('vite');
+    const vite = await createServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Questline server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

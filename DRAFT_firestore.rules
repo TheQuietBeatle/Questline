@@ -1,0 +1,412 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isValidDateStr(s) {
+      return s is string && s.size() == 10 && s.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDate(s) {
+      return s is string && (s.size() == 0 || isValidDateStr(s));
+    }
+
+    function isValidOptionalId(s) {
+      return s is string && (s.size() == 0 || isValidId(s));
+    }
+
+    function isValidSafeUrl(s) {
+      return s is string && s.size() <= 500 && (s.size() == 0 || s.matches('^(/|https://).*'));
+    }
+
+    function isValidStats(stats) {
+      return stats is map
+        && stats.keys().hasAll(['might', 'agility', 'intellect', 'presence', 'lore', 'resolve'])
+        && stats.keys().hasOnly(['might', 'agility', 'intellect', 'presence', 'lore', 'resolve'])
+        && stats.might is int && stats.might >= 0 && stats.might <= 100
+        && stats.agility is int && stats.agility >= 0 && stats.agility <= 100
+        && stats.intellect is int && stats.intellect >= 0 && stats.intellect <= 100
+        && stats.presence is int && stats.presence >= 0 && stats.presence <= 100
+        && stats.lore is int && stats.lore >= 0 && stats.lore <= 100
+        && stats.resolve is int && stats.resolve >= 0 && stats.resolve <= 100;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidSafeUrl(data.photoURL)
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacterSheet(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.system is string && data.system.size() >= 1 && data.system.size() <= 80
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 80
+        && data.faction is string && data.faction.size() <= 80
+        && data.level is int && data.level >= 1 && data.level <= 100
+        && data.status in ['active', 'reserve', 'retired']
+        && data.hpCurrent is int && data.hpCurrent >= 0 && data.hpCurrent <= 9999
+        && data.hpMax is int && data.hpMax >= 1 && data.hpMax <= 9999
+        && data.energyCurrent is int && data.energyCurrent >= 0 && data.energyCurrent <= 9999
+        && data.energyMax is int && data.energyMax >= 0 && data.energyMax <= 9999
+        && isValidStats(data.stats)
+        && data.skills is list && data.skills.size() <= 20
+        && (data.skills.size() == 0 || (data.skills[0] is string && data.skills[0].size() <= 80))
+        && data.backstory is string && data.backstory.size() <= 2000
+        && data.campaignNotes is string && data.campaignNotes.size() <= 2000
+        && data.portraitUrl is string && data.portraitUrl.size() <= 300
+        && (data.portraitUrl.size() == 0 || data.portraitUrl.matches('^(/|https://).*'))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category in ['weapon', 'armor', 'garb', 'alchemy', 'camp', 'prop']
+        && isValidOptionalId(data.characterId)
+        && data.quantity is int && data.quantity >= 0 && data.quantity <= 9999
+        && (data.weightKg is number) && data.weightKg >= 0 && data.weightKg <= 500
+        && data.condition in ['ready', 'repair', 'missing']
+        && data.packed is bool
+        && data.location is string && data.location.size() <= 160
+        && data.notes is string && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleEvent(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.type in ['larp', 'workshop', 'social', 'prep']
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.timeLabel is string && data.timeLabel.size() <= 60
+        && data.location is string && data.location.size() <= 160
+        && isValidOptionalId(data.characterId)
+        && data.status in ['planned', 'confirmed', 'packed', 'done']
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookEntry(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 120
+        && data.genre is string && data.genre.size() <= 60
+        && data.status in ['to_read', 'reading', 'finished']
+        && data.pagesRead is int && data.pagesRead >= 0 && data.pagesRead <= 10000
+        && data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 10000
+        && isValidOptionalDate(data.targetDate)
+        && data.rating is int && data.rating >= 0 && data.rating <= 5
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCertificateGoal(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 100
+        && data.category is string && data.category.size() <= 60
+        && data.status in ['wishlist', 'studying', 'scheduled', 'earned']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && (data.hoursLogged is number) && data.hoursLogged >= 0 && data.hoursLogged <= 10000
+        && isValidOptionalDate(data.targetDate)
+        && data.costNote is string && data.costNote.size() <= 80
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignmentTask(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.scope in ['class', 'personal']
+        && data.courseOrProject is string && data.courseOrProject.size() >= 1 && data.courseOrProject.size() <= 100
+        && isValidDateStr(data.dueDate)
+        && data.priority in ['low', 'medium', 'high']
+        && data.status in ['todo', 'in_progress', 'done']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiInsight(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.kind in ['briefing', 'suggestions', 'summary']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.summaryText is string && data.summaryText.size() >= 1 && data.summaryText.size() <= 4000
+        && data.items is list && data.items.size() <= 12
+        && (data.items.size() == 0 || (data.items[0] is string && data.items[0].size() <= 400))
+        && data.createdAt is timestamp;
+    }
+
+    // 4. User Root Document & Owner-Scoped Subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'photoURL', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'photoURL', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['demoSeeded', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /characters/{characterId} {
+        allow get: if isValidId(userId) && isValidId(characterId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(characterId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'name', 'system', 'role', 'faction', 'level', 'status',
+            'hpCurrent', 'hpMax', 'energyCurrent', 'energyMax', 'stats',
+            'skills', 'backstory', 'campaignNotes', 'portraitUrl', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'name', 'system', 'role', 'faction', 'level', 'status',
+            'hpCurrent', 'hpMax', 'energyCurrent', 'energyMax', 'stats',
+            'skills', 'backstory', 'campaignNotes', 'portraitUrl', 'createdAt', 'updatedAt'
+          ])
+          && isValidCharacterSheet(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(characterId)
+          && isVerifiedOwner(userId)
+          && isValidCharacterSheet(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['hpCurrent', 'energyCurrent', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'system', 'role', 'faction', 'level', 'status',
+              'hpCurrent', 'hpMax', 'energyCurrent', 'energyMax', 'stats',
+              'skills', 'backstory', 'campaignNotes', 'portraitUrl', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(characterId) && isVerifiedOwner(userId);
+      }
+
+      match /inventory/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(itemId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'name', 'category', 'characterId', 'quantity', 'weightKg',
+            'condition', 'packed', 'location', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'name', 'category', 'characterId', 'quantity', 'weightKg',
+            'condition', 'packed', 'location', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidInventoryItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(itemId)
+          && isVerifiedOwner(userId)
+          && isValidInventoryItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['packed', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'characterId', 'quantity', 'weightKg',
+              'condition', 'packed', 'location', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(itemId) && isVerifiedOwner(userId);
+      }
+
+      match /events/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(eventId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'type', 'startDate', 'endDate', 'timeLabel',
+            'location', 'characterId', 'status', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'type', 'startDate', 'endDate', 'timeLabel',
+            'location', 'characterId', 'status', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidScheduleEvent(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(eventId)
+          && isVerifiedOwner(userId)
+          && isValidScheduleEvent(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'type', 'startDate', 'endDate', 'timeLabel',
+              'location', 'characterId', 'status', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(eventId) && isVerifiedOwner(userId);
+      }
+
+      match /books/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(bookId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'author', 'genre', 'status', 'pagesRead',
+            'totalPages', 'targetDate', 'rating', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'author', 'genre', 'status', 'pagesRead',
+            'totalPages', 'targetDate', 'rating', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidBookEntry(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(bookId)
+          && isVerifiedOwner(userId)
+          && isValidBookEntry(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['pagesRead', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'author', 'genre', 'status', 'pagesRead',
+              'totalPages', 'targetDate', 'rating', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(bookId) && isVerifiedOwner(userId);
+      }
+
+      match /certificates/{certId} {
+        allow get: if isValidId(userId) && isValidId(certId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(certId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'provider', 'category', 'status', 'progress',
+            'hoursLogged', 'targetDate', 'costNote', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'provider', 'category', 'status', 'progress',
+            'hoursLogged', 'targetDate', 'costNote', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidCertificateGoal(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(certId)
+          && isVerifiedOwner(userId)
+          && isValidCertificateGoal(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'hoursLogged', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'provider', 'category', 'status', 'progress',
+              'hoursLogged', 'targetDate', 'costNote', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(certId) && isVerifiedOwner(userId);
+      }
+
+      match /assignments/{assignmentId} {
+        allow get: if isValidId(userId) && isValidId(assignmentId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(assignmentId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'scope', 'courseOrProject', 'dueDate',
+            'priority', 'status', 'progress', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'scope', 'courseOrProject', 'dueDate',
+            'priority', 'status', 'progress', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidAssignmentTask(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(assignmentId)
+          && isVerifiedOwner(userId)
+          && isValidAssignmentTask(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'scope', 'courseOrProject', 'dueDate',
+              'priority', 'status', 'progress', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(assignmentId) && isVerifiedOwner(userId);
+      }
+
+      match /aiInsights/{insightId} {
+        allow get: if isValidId(userId) && isValidId(insightId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(insightId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'kind', 'title', 'summaryText', 'items', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'kind', 'title', 'summaryText', 'items', 'createdAt'])
+          && isValidAiInsight(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(insightId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

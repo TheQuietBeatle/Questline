@@ -1,0 +1,610 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { auth, googleProvider, testConnection } from './lib/firebase';
+import {
+  batchAddCertificates,
+  deleteOwnerItem,
+  ensureUserProfile,
+  loadWorkspaceData,
+  saveAiInsight,
+  saveAssignment,
+  saveBook,
+  saveCertificate,
+  saveCharacter,
+  saveEvent,
+  saveInventoryItem,
+  seedSampleWorkspace,
+  toggleCertificateEarned,
+  toggleInventoryPacked,
+  updateAssignmentStatus,
+  updateBookProgress,
+  updateCertificateProgress,
+  updateCharacterVitals,
+  updateEventStatus,
+} from './lib/firestoreService';
+import { fetchQuestBriefing } from './lib/aiClient';
+import type {
+  AiBriefingResponse,
+  AiInsight,
+  AssignmentTask,
+  BookEntry,
+  CertificateGoal,
+  CharacterSheet,
+  EventStatus,
+  InventoryItem,
+  NavSection,
+  ParsedCertificateItem,
+  QuickCreateKind,
+  ScheduleEvent,
+  UserProfile,
+  WorkspaceData,
+} from './types';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SignInScreen } from './components/SignInScreen';
+import { AppShell } from './components/AppShell';
+import { OverviewView } from './components/OverviewView';
+import { CharactersView } from './components/CharactersView';
+import { InventoryView } from './components/InventoryView';
+import { EventsView } from './components/EventsView';
+import { BooksView } from './components/BooksView';
+import { CertificatesView } from './components/CertificatesView';
+import { AssignmentsView } from './components/AssignmentsView';
+import { RollingCalendar } from './components/RollingCalendar';
+import { AdvisorView } from './components/AdvisorView';
+import { EntityFormDrawer, type DrawerTarget } from './components/EntityFormDrawer';
+import { OfflineBanner } from './components/DesktopPwaUi';
+
+const EMPTY_DATA: WorkspaceData = {
+  characters: [],
+  inventory: [],
+  events: [],
+  books: [],
+  certificates: [],
+  assignments: [],
+  aiInsights: [],
+};
+
+function QuestlineApp() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const [data, setData] = useState<WorkspaceData>(EMPTY_DATA);
+  const [loadingData, setLoadingData] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [activeNav, setActiveNav] = useState<NavSection>('overview');
+  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
+  const [toast, setToast] = useState<string>('');
+  const [confirmDelete, setConfirmDelete] = useState<{
+    label: string;
+    run: () => Promise<void>;
+  } | null>(null);
+
+  const [briefing, setBriefing] = useState<AiBriefingResponse | null>(null);
+  const [briefingLoading, setBriefingLoading] = useState(false);
+  const [briefingError, setBriefingError] = useState('');
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? '' : prev));
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    void testConnection();
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  const refreshAll = useCallback(async (uid: string) => {
+    const next = await loadWorkspaceData(uid);
+    setData(next);
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      setProfile(null);
+      setData(EMPTY_DATA);
+      setBriefing(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingData(true);
+    (async () => {
+      try {
+        const prof = await ensureUserProfile(user);
+        if (cancelled) return;
+        setProfile(prof);
+        const loaded = await loadWorkspaceData(user.uid);
+        if (!cancelled) setData(loaded);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) {
+          showToast(err instanceof Error ? err.message : 'Unable to load workspace data.');
+        }
+      } finally {
+        if (!cancelled) setLoadingData(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, showToast]);
+
+  const handleSignIn = async () => {
+    setSigningIn(true);
+    setAuthError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setAuthError(msg);
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOut(auth);
+    setActiveNav('overview');
+  };
+
+  const handleSeedSample = async () => {
+    if (!user) return;
+    setSeeding(true);
+    try {
+      await seedSampleWorkspace(user.uid);
+      setProfile((prev) => (prev ? { ...prev, demoSeeded: true } : prev));
+      await refreshAll(user.uid);
+      showToast('Sample LARP kit and deadlines loaded.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to load sample data.');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const handleGenerateBriefing = async (focus = 'overall balance') => {
+    setBriefingLoading(true);
+    setBriefingError('');
+    try {
+      const result = await fetchQuestBriefing(data, focus);
+      setBriefing(result);
+      if (user) {
+        await saveAiInsight(
+          user.uid,
+          'briefing',
+          result.headline,
+          result.summary,
+          [...result.priorities, ...result.suggestions].slice(0, 8),
+        );
+        await refreshAll(user.uid);
+      }
+    } catch (err) {
+      setBriefingError(err instanceof Error ? err.message : 'Could not reach AI advisor.');
+    } finally {
+      setBriefingLoading(false);
+    }
+  };
+
+  const openQuickCreate = (kind: QuickCreateKind, defaultDate?: string) => {
+    setDrawer({ kind, record: null, defaultDate });
+  };
+
+  // --- CRUD Handlers ---
+  const submitCharacter = async (input: Partial<CharacterSheet> & { name: string }, id?: string) => {
+    if (!user) return;
+    await saveCharacter(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Character updated.' : 'Character created.');
+  };
+
+  const submitInventory = async (input: Partial<InventoryItem> & { name: string }, id?: string) => {
+    if (!user) return;
+    await saveInventoryItem(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Gear item updated.' : 'Gear item added.');
+  };
+
+  const submitEvent = async (input: Partial<ScheduleEvent> & { title: string }, id?: string) => {
+    if (!user) return;
+    await saveEvent(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Event updated.' : 'Event scheduled.');
+  };
+
+  const submitBook = async (input: Partial<BookEntry> & { title: string }, id?: string) => {
+    if (!user) return;
+    await saveBook(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Book updated.' : 'Book added.');
+  };
+
+  const submitCertificate = async (input: Partial<CertificateGoal> & { title: string }, id?: string) => {
+    if (!user) return;
+    await saveCertificate(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Certificate updated.' : 'Certificate added.');
+  };
+
+  const submitAssignment = async (input: Partial<AssignmentTask> & { title: string }, id?: string) => {
+    if (!user) return;
+    await saveAssignment(user.uid, input, id);
+    await refreshAll(user.uid);
+    showToast(id ? 'Task updated.' : 'Task created.');
+  };
+
+  const handleUpdateVitals = async (char: CharacterSheet, hpDelta: number, energyDelta: number) => {
+    if (!user) return;
+    const nextHp = Math.max(0, Math.min(char.hpMax, char.hpCurrent + hpDelta));
+    const nextEnergy = Math.max(0, Math.min(char.energyMax, char.energyCurrent + energyDelta));
+    setData((prev) => ({
+      ...prev,
+      characters: prev.characters.map((c) =>
+        c.id === char.id ? { ...c, hpCurrent: nextHp, energyCurrent: nextEnergy } : c,
+      ),
+    }));
+    await updateCharacterVitals(user.uid, char.id, nextHp, nextEnergy);
+  };
+
+  const handleTogglePacked = async (item: InventoryItem) => {
+    if (!user) return;
+    const next = !item.packed;
+    setData((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((i) => (i.id === item.id ? { ...i, packed: next } : i)),
+    }));
+    await toggleInventoryPacked(user.uid, item.id, next);
+  };
+
+  const handleChangeEventStatus = async (ev: ScheduleEvent, nextStatus: EventStatus) => {
+    if (!user) return;
+    setData((prev) => ({
+      ...prev,
+      events: prev.events.map((e) => (e.id === ev.id ? { ...e, status: nextStatus } : e)),
+    }));
+    await updateEventStatus(user.uid, ev.id, nextStatus);
+  };
+
+  const handleBumpPages = async (book: BookEntry, delta: number) => {
+    if (!user) return;
+    const nextPages = Math.min(book.totalPages, book.pagesRead + delta);
+    const nextStatus = nextPages >= book.totalPages ? 'finished' : 'reading';
+    setData((prev) => ({
+      ...prev,
+      books: prev.books.map((b) =>
+        b.id === book.id ? { ...b, pagesRead: nextPages, status: nextStatus } : b,
+      ),
+    }));
+    await updateBookProgress(user.uid, book.id, nextPages, nextStatus);
+  };
+
+  const handleLogStudy = async (cert: CertificateGoal, progressDelta: number, hoursDelta: number) => {
+    if (!user) return;
+    const nextProgress = Math.min(100, cert.progress + progressDelta);
+    const nextHours = Math.round((cert.hoursLogged + hoursDelta) * 10) / 10;
+    const nextStatus =
+      nextProgress >= 100 ? 'earned' : cert.status === 'wishlist' ? 'studying' : cert.status;
+    setData((prev) => ({
+      ...prev,
+      certificates: prev.certificates.map((c) =>
+        c.id === cert.id
+          ? { ...c, progress: nextProgress, hoursLogged: nextHours, status: nextStatus }
+          : c,
+      ),
+    }));
+    await updateCertificateProgress(
+      user.uid,
+      cert.id,
+      nextProgress,
+      nextHours,
+      nextStatus,
+      cert.url,
+    );
+  };
+
+  const handleToggleCertificateEarned = async (cert: CertificateGoal) => {
+    if (!user) return;
+    const nextEarned = cert.status !== 'earned';
+    setData((prev) => ({
+      ...prev,
+      certificates: prev.certificates.map((c) =>
+        c.id === cert.id
+          ? {
+              ...c,
+              status: nextEarned ? 'earned' : 'studying',
+              progress: nextEarned ? 100 : 0,
+            }
+          : c,
+      ),
+    }));
+    await toggleCertificateEarned(user.uid, cert.id, nextEarned, cert.url);
+  };
+
+  const handleBatchAddCertificates = async (items: ParsedCertificateItem[]) => {
+    if (!user) return;
+    const count = await batchAddCertificates(user.uid, items);
+    await refreshAll(user.uid);
+    showToast(`Added ${count} certificate${count === 1 ? '' : 's'} to your checklist.`);
+  };
+
+  const handleToggleAssignmentDone = async (task: AssignmentTask) => {
+    if (!user) return;
+    const isDone = task.status === 'done';
+    const nextStatus = isDone ? 'in_progress' : 'done';
+    const nextProgress = isDone ? Math.min(90, task.progress || 50) : 100;
+    setData((prev) => ({
+      ...prev,
+      assignments: prev.assignments.map((a) =>
+        a.id === task.id ? { ...a, status: nextStatus, progress: nextProgress } : a,
+      ),
+    }));
+    await updateAssignmentStatus(user.uid, task.id, nextStatus, nextProgress);
+  };
+
+  const requestDelete = (sub: string, id: string, label: string) => {
+    if (!user) return;
+    setConfirmDelete({
+      label,
+      run: async () => {
+        await deleteOwnerItem(user.uid, sub, id);
+        await refreshAll(user.uid);
+        showToast(`Deleted "${label}".`);
+      },
+    });
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#F5F6F8] flex items-center justify-center">
+        <div className="text-sm font-medium text-[#525B6B]">Loading Questline...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <SignInScreen
+        onSignIn={handleSignIn}
+        signingIn={signingIn}
+        error={authError}
+      />
+    );
+  }
+
+  const displayName = profile?.displayName || user.displayName || 'Adventurer';
+  const navCounts: Partial<Record<NavSection, number>> = {
+    characters: data.characters.length,
+    inventory: data.inventory.length,
+    events: data.events.filter((e) => e.status !== 'done').length,
+    assignments: data.assignments.filter((a) => a.status !== 'done').length,
+    certificates: data.certificates.filter((c) => c.status !== 'earned').length,
+    books: data.books.filter((b) => b.status === 'reading').length,
+  };
+
+  return (
+    <AppShell
+      active={activeNav}
+      onSelect={setActiveNav}
+      onQuickCreate={(kind) => openQuickCreate(kind)}
+      userName={displayName}
+      userPhoto={profile?.photoURL || user.photoURL || ''}
+      onSignOut={handleSignOut}
+      counts={navCounts}
+    >
+      {loadingData ? (
+        <div className="space-y-4 animate-pulse">
+          <div className="h-36 bg-white border border-[#E2E6EC] rounded-xl" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-24 bg-white border border-[#E2E6EC] rounded-xl" />
+            ))}
+          </div>
+          <div className="h-72 bg-white border border-[#E2E6EC] rounded-xl" />
+        </div>
+      ) : (
+        <>
+          {activeNav === 'overview' && (
+            <OverviewView
+              data={data}
+              demoSeeded={Boolean(profile?.demoSeeded)}
+              onSeedSample={handleSeedSample}
+              seeding={seeding}
+              onNavigate={setActiveNav}
+              onAddEventOnDate={(d) => openQuickCreate('event', d)}
+              onToggleAssignmentDone={handleToggleAssignmentDone}
+              onUpdateVitals={handleUpdateVitals}
+              briefing={briefing}
+              briefingLoading={briefingLoading}
+              briefingError={briefingError}
+              onGenerateBriefing={() => handleGenerateBriefing()}
+            />
+          )}
+
+          {activeNav === 'characters' && (
+            <CharactersView
+              characters={data.characters}
+              inventory={data.inventory}
+              onCreate={() => openQuickCreate('character')}
+              onEdit={(char) => setDrawer({ kind: 'character', record: char })}
+              onDelete={(char) => requestDelete('characters', char.id, char.name)}
+              onUpdateVitals={handleUpdateVitals}
+            />
+          )}
+
+          {activeNav === 'inventory' && (
+            <InventoryView
+              items={data.inventory}
+              characters={data.characters}
+              onCreate={() => openQuickCreate('inventory')}
+              onEdit={(item) => setDrawer({ kind: 'inventory', record: item })}
+              onDelete={(item) => requestDelete('inventory', item.id, item.name)}
+              onTogglePacked={handleTogglePacked}
+            />
+          )}
+
+          {activeNav === 'events' && (
+            <EventsView
+              events={data.events}
+              characters={data.characters}
+              onCreate={() => openQuickCreate('event')}
+              onEdit={(ev) => setDrawer({ kind: 'event', record: ev })}
+              onDelete={(ev) => requestDelete('events', ev.id, ev.title)}
+              onChangeStatus={handleChangeEventStatus}
+            />
+          )}
+
+          {activeNav === 'books' && (
+            <BooksView
+              books={data.books}
+              onCreate={() => openQuickCreate('book')}
+              onEdit={(book) => setDrawer({ kind: 'book', record: book })}
+              onDelete={(book) => requestDelete('books', book.id, book.title)}
+              onBumpPages={handleBumpPages}
+            />
+          )}
+
+          {activeNav === 'certificates' && (
+            <CertificatesView
+              certificates={data.certificates}
+              onCreate={() => openQuickCreate('certificate')}
+              onEdit={(cert) => setDrawer({ kind: 'certificate', record: cert })}
+              onDelete={(cert) => requestDelete('certificates', cert.id, cert.title)}
+              onLogStudy={handleLogStudy}
+              onToggleEarned={handleToggleCertificateEarned}
+              onBatchAdd={handleBatchAddCertificates}
+            />
+          )}
+
+          {activeNav === 'assignments' && (
+            <AssignmentsView
+              assignments={data.assignments}
+              onCreate={() => openQuickCreate('assignment')}
+              onEdit={(task) => setDrawer({ kind: 'assignment', record: task })}
+              onDelete={(task) => requestDelete('assignments', task.id, task.title)}
+              onToggleDone={handleToggleAssignmentDone}
+            />
+          )}
+
+          {activeNav === 'calendar' && (
+            <RollingCalendar
+              data={data}
+              mode="full"
+              onNavigate={setActiveNav}
+              onAddEventOnDate={(d) => openQuickCreate('event', d)}
+            />
+          )}
+
+          {activeNav === 'advisor' && (
+            <AdvisorView
+              data={data}
+              briefing={briefing}
+              briefingLoading={briefingLoading}
+              briefingError={briefingError}
+              onGenerateBriefing={handleGenerateBriefing}
+              onSaveInsight={async (title, summaryText, items, kind) => {
+                if (!user) return;
+                await saveAiInsight(user.uid, kind, title, summaryText, items);
+                await refreshAll(user.uid);
+              }}
+              onDeleteInsight={(insight: AiInsight) =>
+                requestDelete('aiInsights', insight.id, insight.title)
+              }
+            />
+          )}
+        </>
+      )}
+
+      <EntityFormDrawer
+        target={drawer}
+        characters={data.characters}
+        onClose={() => setDrawer(null)}
+        onSubmitCharacter={submitCharacter}
+        onSubmitInventory={submitInventory}
+        onSubmitEvent={submitEvent}
+        onSubmitBook={submitBook}
+        onSubmitCertificate={submitCertificate}
+        onSubmitAssignment={submitAssignment}
+      />
+
+      {/* Non-blocking confirm delete modal */}
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="fixed inset-0 bg-[#111827]/25 backdrop-blur-[1px]"
+            onClick={() => setConfirmDelete(null)}
+          />
+          <div className="relative z-10 w-full max-w-sm bg-white border border-[#E2E6EC] rounded-xl p-6">
+            <h3 className="text-base font-semibold text-[#111827]">Delete entry?</h3>
+            <p className="mt-1.5 text-sm text-[#525B6B]">
+              Remove &ldquo;{confirmDelete.label}&rdquo; permanently from your workspace.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="px-3.5 py-2 text-xs font-medium text-[#374151] bg-white border border-[#D8DEE6] hover:bg-[#F5F6F8] rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const run = confirmDelete.run;
+                  setConfirmDelete(null);
+                  try {
+                    await run();
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : 'Delete failed.');
+                  }
+                }}
+                className="px-3.5 py-2 text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-lg"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast notification */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#111827] text-white text-xs font-medium px-4 py-2.5 rounded-lg border border-white/10">
+          {toast}
+        </div>
+      )}
+      <OfflineBanner />
+    </AppShell>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <QuestlineApp />
+    </ErrorBoundary>
+  );
+}

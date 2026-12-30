@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user workspace metadata scoped strictly to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "demoSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "photoURL", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "CharacterSheet": {
+      "title": "CharacterSheet",
+      "description": "A LARP character sheet belonging to the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "system": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "faction": { "type": "string", "maxLength": 80 },
+        "level": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "reserve", "retired"] },
+        "hpCurrent": { "type": "integer" },
+        "hpMax": { "type": "integer" },
+        "energyCurrent": { "type": "integer" },
+        "energyMax": { "type": "integer" },
+        "stats": { "type": "object" },
+        "skills": { "type": "array" },
+        "backstory": { "type": "string", "maxLength": 2000 },
+        "campaignNotes": { "type": "string", "maxLength": 2000 },
+        "portraitUrl": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "system", "role", "faction", "level", "status",
+        "hpCurrent", "hpMax", "energyCurrent", "energyMax", "stats",
+        "skills", "backstory", "campaignNotes", "portraitUrl", "createdAt", "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "LARP gear, garb, weapons, alchemy, camp, or prop item.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["weapon", "armor", "garb", "alchemy", "camp", "prop"] },
+        "characterId": { "type": "string", "maxLength": 128 },
+        "quantity": { "type": "integer" },
+        "weightKg": { "type": "number" },
+        "condition": { "type": "string", "enum": ["ready", "repair", "missing"] },
+        "packed": { "type": "boolean" },
+        "location": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "category", "characterId", "quantity", "weightKg",
+        "condition", "packed", "location", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "ScheduleEvent": {
+      "title": "ScheduleEvent",
+      "description": "LARP event, workshop, club night, or prep session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["larp", "workshop", "social", "prep"] },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "timeLabel": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 160 },
+        "characterId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["planned", "confirmed", "packed", "done"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "type", "startDate", "endDate", "timeLabel",
+        "location", "characterId", "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "BookEntry": {
+      "title": "BookEntry",
+      "description": "Book on the user reading list with reading progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["to_read", "reading", "finished"] },
+        "pagesRead": { "type": "integer" },
+        "totalPages": { "type": "integer" },
+        "targetDate": { "type": "string", "maxLength": 10 },
+        "rating": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "author", "genre", "status", "pagesRead",
+        "totalPages", "targetDate", "rating", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "CertificateGoal": {
+      "title": "CertificateGoal",
+      "description": "Professional or personal certificate target and progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["wishlist", "studying", "scheduled", "earned"] },
+        "progress": { "type": "integer" },
+        "hoursLogged": { "type": "number" },
+        "targetDate": { "type": "string", "maxLength": 10 },
+        "costNote": { "type": "string", "maxLength": 80 },
+        "url": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "provider", "category", "status", "progress",
+        "hoursLogged", "targetDate", "costNote", "url", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "AssignmentTask": {
+      "title": "AssignmentTask",
+      "description": "Class assignment or personal project deliverable with deadline.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "scope": { "type": "string", "enum": ["class", "personal"] },
+        "courseOrProject": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "progress": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "scope", "courseOrProject", "dueDate",
+        "priority", "status", "progress", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "AiInsight": {
+      "title": "AiInsight",
+      "description": "Saved AI briefing, suggestion list, or quest summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["briefing", "suggestions", "summary"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summaryText": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "title", "summaryText", "items", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and one-time sample data flag."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterSheet" },
+      "description": "Owner-only LARP character sheets."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Owner-only LARP inventory items."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/ScheduleEvent" },
+      "description": "Owner-only LARP events and prep schedule."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookEntry" },
+      "description": "Owner-only reading list entries."
+    },
+    "/users/{userId}/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/CertificateGoal" },
+      "description": "Owner-only certificate goals and progress."
+    },
+    "/users/{userId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/AssignmentTask" },
+      "description": "Owner-only class assignments and personal project tasks."
+    },
+    "/users/{userId}/aiInsights/{insightId}": {
+      "schema": { "$ref": "#/entities/AiInsight" },
+      "description": "Owner-only saved AI quest briefings and suggestions."
+    }
+  }
+}
