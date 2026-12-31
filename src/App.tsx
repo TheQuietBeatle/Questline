@@ -15,6 +15,7 @@ import {
   batchAddCertificates,
   batchAddProjects,
   deleteOwnerItem,
+  deleteOwnerItemsBatch,
   ensureUserProfile,
   loadWorkspaceData,
   saveAiInsight,
@@ -36,6 +37,7 @@ import {
   updateProjectStatusProgress,
 } from './lib/firestoreService';
 import { fetchQuestBriefing } from './lib/aiClient';
+import { findDuplicateCertificate, findDuplicateProject } from './lib/dedupe';
 import type {
   AiBriefingResponse,
   AiInsight,
@@ -248,6 +250,10 @@ function QuestlineApp() {
 
   const submitCertificate = async (input: Partial<CertificateGoal> & { title: string }, id?: string) => {
     if (!user) return;
+    const dup = findDuplicateCertificate(input, data.certificates, id);
+    if (dup) {
+      throw new Error(`Already in your certificates list: "${dup.title}".`);
+    }
     await saveCertificate(user.uid, input, id);
     await refreshAll(user.uid);
     showToast(id ? 'Certificate updated.' : 'Certificate added.');
@@ -262,6 +268,10 @@ function QuestlineApp() {
 
   const submitProject = async (input: Partial<ProjectIdea> & { title: string }, id?: string) => {
     if (!user) return;
+    const dup = findDuplicateProject(input, data.projects, id);
+    if (dup) {
+      throw new Error(`Already in your projects list: "${dup.title}".`);
+    }
     await saveProject(user.uid, input, id);
     await refreshAll(user.uid);
     showToast(id ? 'Project updated.' : 'Project added.');
@@ -356,9 +366,24 @@ function QuestlineApp() {
 
   const handleBatchAddCertificates = async (items: ParsedCertificateItem[]) => {
     if (!user) return;
-    const count = await batchAddCertificates(user.uid, items);
+    const { added, skipped } = await batchAddCertificates(user.uid, items, data.certificates);
     await refreshAll(user.uid);
-    showToast(`Added ${count} certificate${count === 1 ? '' : 's'} to your checklist.`);
+    if (added === 0 && skipped > 0) {
+      showToast(`Skipped ${skipped} duplicate certificate${skipped === 1 ? '' : 's'}.`);
+    } else if (skipped > 0) {
+      showToast(
+        `Added ${added} certificate${added === 1 ? '' : 's'} (skipped ${skipped} duplicate${skipped === 1 ? '' : 's'}).`,
+      );
+    } else {
+      showToast(`Added ${added} certificate${added === 1 ? '' : 's'} to your checklist.`);
+    }
+  };
+
+  const handleRemoveDuplicateCertificates = async (ids: string[]) => {
+    if (!user || ids.length === 0) return;
+    const removed = await deleteOwnerItemsBatch(user.uid, 'certificates', ids);
+    await refreshAll(user.uid);
+    showToast(`Removed ${removed} duplicate certificate${removed === 1 ? '' : 's'}.`);
   };
 
   const handleToggleAssignmentDone = async (task: AssignmentTask) => {
@@ -404,9 +429,24 @@ function QuestlineApp() {
 
   const handleBatchAddProjects = async (items: ParsedProjectItem[]) => {
     if (!user) return;
-    const count = await batchAddProjects(user.uid, items);
+    const { added, skipped } = await batchAddProjects(user.uid, items, data.projects);
     await refreshAll(user.uid);
-    showToast(`Added ${count} project${count === 1 ? '' : 's'} to your build list.`);
+    if (added === 0 && skipped > 0) {
+      showToast(`Skipped ${skipped} duplicate project${skipped === 1 ? '' : 's'}.`);
+    } else if (skipped > 0) {
+      showToast(
+        `Added ${added} project${added === 1 ? '' : 's'} (skipped ${skipped} duplicate${skipped === 1 ? '' : 's'}).`,
+      );
+    } else {
+      showToast(`Added ${added} project${added === 1 ? '' : 's'} to your build list.`);
+    }
+  };
+
+  const handleRemoveDuplicateProjects = async (ids: string[]) => {
+    if (!user || ids.length === 0) return;
+    const removed = await deleteOwnerItemsBatch(user.uid, 'projects', ids);
+    await refreshAll(user.uid);
+    showToast(`Removed ${removed} duplicate project${removed === 1 ? '' : 's'}.`);
   };
 
   const requestDelete = (sub: string, id: string, label: string) => {
@@ -541,6 +581,7 @@ function QuestlineApp() {
               onLogStudy={handleLogStudy}
               onToggleEarned={handleToggleCertificateEarned}
               onBatchAdd={handleBatchAddCertificates}
+              onRemoveDuplicates={handleRemoveDuplicateCertificates}
             />
           )}
 
@@ -563,6 +604,7 @@ function QuestlineApp() {
               onToggleBuilt={handleToggleProjectBuilt}
               onBumpProgress={handleBumpProjectProgress}
               onBatchAdd={handleBatchAddProjects}
+              onRemoveDuplicates={handleRemoveDuplicateProjects}
             />
           )}
 

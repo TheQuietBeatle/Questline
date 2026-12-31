@@ -55,6 +55,73 @@ function extractErrorMessage(err: unknown): { status: number; message: string } 
   };
 }
 
+function normalizeTextKey(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .toLowerCase()
+    .replace(/[™®©]/g, '')
+    .replace(/['"`“”‘’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function normalizeSpecificUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('https://')) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    if (
+      !pathname ||
+      /\.pdf$|\/(catalog|courses|simulations|certifications?|training|learn)$/i.test(pathname)
+    ) {
+      return '';
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const kept: string[] = [];
+    parsed.searchParams.forEach((v, k) => {
+      if (!/^(utm_|ref$|fbclid$|gclid$|igsh)/i.test(k)) {
+        kept.push(`${k.toLowerCase()}=${v}`);
+      }
+    });
+    kept.sort();
+    return `${host}${pathname}${kept.length ? `?${kept.join('&')}` : ''}`.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function dedupeParsedList<T extends { title?: unknown; url?: unknown; notes?: unknown }>(
+  items: T[],
+): T[] {
+  const result: T[] = [];
+  for (const item of items) {
+    const titleKey = normalizeTextKey(item?.title);
+    if (!titleKey) continue;
+    const urlKey = normalizeSpecificUrl(item?.url);
+    const existingIdx = result.findIndex((prev) => {
+      if (normalizeTextKey(prev.title) === titleKey) return true;
+      const prevUrl = normalizeSpecificUrl(prev.url);
+      return Boolean(urlKey && prevUrl && urlKey === prevUrl);
+    });
+    if (existingIdx === -1) {
+      result.push(item);
+    } else {
+      const prev = result[existingIdx];
+      const prevHasUrl = typeof prev.url === 'string' && prev.url.trim().startsWith('https://');
+      const curHasUrl = typeof item.url === 'string' && item.url.trim().startsWith('https://');
+      const prevNotesLen = typeof prev.notes === 'string' ? prev.notes.length : 0;
+      const curNotesLen = typeof item.notes === 'string' ? item.notes.length : 0;
+      if ((!prevHasUrl && curHasUrl) || (prevHasUrl === curHasUrl && curNotesLen > prevNotesLen)) {
+        result[existingIdx] = item;
+      }
+    }
+  }
+  return result;
+}
+
 app.post('/api/ai/briefing', async (req: Request, res: Response) => {
   if (!ensureApiKey(res)) return;
   try {
@@ -274,7 +341,8 @@ app.post('/api/ai/parse-certificates', async (req: Request, res: Response) => {
     }
 
     const parsed = JSON.parse(text);
-    const items = Array.isArray(parsed?.certificates) ? parsed.certificates : [];
+    const rawItems = Array.isArray(parsed?.certificates) ? parsed.certificates : [];
+    const items = dedupeParsedList(rawItems);
     res.json({ certificates: items });
   } catch (err) {
     const { status, message } = extractErrorMessage(err);
@@ -343,7 +411,8 @@ app.post('/api/ai/parse-projects', async (req: Request, res: Response) => {
     }
 
     const parsed = JSON.parse(text);
-    const items = Array.isArray(parsed?.projects) ? parsed.projects : [];
+    const rawItems = Array.isArray(parsed?.projects) ? parsed.projects : [];
+    const items = dedupeParsedList(rawItems);
     res.json({ projects: items });
   } catch (err) {
     const { status, message } = extractErrorMessage(err);

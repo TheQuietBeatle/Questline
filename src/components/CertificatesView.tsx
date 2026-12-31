@@ -9,6 +9,21 @@ import {
   Trash2,
 } from 'lucide-react';
 import { parseCertificatesFromText } from '../lib/aiClient';
+import {
+  filterUniqueBatch,
+  findDuplicateCertificate,
+  isSameCertificate,
+  planCertificateDedupe,
+} from '../lib/dedupe';
+import {
+  compareCertificates,
+  formatEstimatedHours,
+  parseCertificateCost,
+  parseCertificateLength,
+  type CertSortOption,
+  type LengthBucket,
+  type PriceBucket,
+} from '../lib/filters';
 import { formatRelativeDue, formatShortDate } from '../lib/dates';
 import type {
   CertificateGoal,
@@ -49,6 +64,7 @@ export function CertificatesView({
   onLogStudy,
   onToggleEarned,
   onBatchAdd,
+  onRemoveDuplicates,
 }: {
   certificates: CertificateGoal[];
   onCreate: () => void;
@@ -57,10 +73,20 @@ export function CertificatesView({
   onLogStudy: (cert: CertificateGoal, progressDelta: number, hoursDelta: number) => void;
   onToggleEarned: (cert: CertificateGoal) => void;
   onBatchAdd: (items: ParsedCertificateItem[]) => Promise<void>;
+  onRemoveDuplicates: (ids: string[]) => Promise<void>;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | CertificateStatus>('all');
+  const [providerFilter, setProviderFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [priceFilter, setPriceFilter] = useState<PriceBucket>('all');
+  const [lengthFilter, setLengthFilter] = useState<LengthBucket>('all');
+  const [sortBy, setSortBy] = useState<CertSortOption>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'cards'>('list');
+
+  // Duplicate cleanup state
+  const [dedupeOpen, setDedupeOpen] = useState(false);
+  const [deduping, setDeduping] = useState(false);
 
   // Paste & Import drawer state
   const [importOpen, setImportOpen] = useState(false);
@@ -71,17 +97,82 @@ export function CertificatesView({
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [importing, setImporting] = useState(false);
 
+  const dedupePlan = useMemo(
+    () => planCertificateDedupe(certificates),
+    [certificates],
+  );
+
+  const duplicateMatchFlags = useMemo(
+    () => parsedItems.map((item) => Boolean(findDuplicateCertificate(item, certificates))),
+    [parsedItems, certificates],
+  );
+
+  const existingDuplicateCount = useMemo(
+    () => duplicateMatchFlags.filter(Boolean).length,
+    [duplicateMatchFlags],
+  );
+
+  const providerOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of certificates) {
+      if (c.provider?.trim()) set.add(c.provider.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [certificates]);
+
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of certificates) {
+      if (c.category?.trim()) set.add(c.category.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [certificates]);
+
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    providerFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    priceFilter !== 'all' ||
+    lengthFilter !== 'all' ||
+    sortBy !== 'default' ||
+    searchQuery.trim().length > 0;
+
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setProviderFilter('all');
+    setCategoryFilter('all');
+    setPriceFilter('all');
+    setLengthFilter('all');
+    setSortBy('default');
+    setSearchQuery('');
+  };
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return certificates.filter((c) => {
-      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
-      if (q) {
-        const hay = `${c.title} ${c.provider} ${c.category} ${c.notes}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [certificates, statusFilter, searchQuery]);
+    return certificates
+      .filter((c) => {
+        if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+        if (providerFilter !== 'all' && c.provider.trim() !== providerFilter) return false;
+        if (categoryFilter !== 'all' && (c.category || '').trim() !== categoryFilter) return false;
+        if (priceFilter !== 'all' && parseCertificateCost(c).bucket !== priceFilter) return false;
+        if (lengthFilter !== 'all' && parseCertificateLength(c).bucket !== lengthFilter) return false;
+        if (q) {
+          const hay = `${c.title} ${c.provider} ${c.category} ${c.costNote} ${c.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => compareCertificates(a, b, sortBy));
+  }, [
+    certificates,
+    statusFilter,
+    providerFilter,
+    categoryFilter,
+    priceFilter,
+    lengthFilter,
+    sortBy,
+    searchQuery,
+  ]);
 
   const totalHours = useMemo(
     () => Math.round(certificates.reduce((s, c) => s + c.hoursLogged, 0) * 10) / 10,
@@ -102,13 +193,19 @@ export function CertificatesView({
     setSelectedIdx(new Set());
     try {
       const result = await parseCertificatesFromText(text);
-      const list = result.certificates ?? [];
-      if (list.length === 0) {
+      const { unique } = filterUniqueBatch(result.certificates ?? [], [], isSameCertificate);
+      if (unique.length === 0) {
         setParseError('No courses or certificates were found in the pasted text.');
         return;
       }
-      setParsedItems(list);
-      setSelectedIdx(new Set(list.map((_, i) => i)));
+      setParsedItems(unique);
+      const nextSelected = new Set<number>();
+      unique.forEach((item, i) => {
+        if (!findDuplicateCertificate(item, certificates)) {
+          nextSelected.add(i);
+        }
+      });
+      setSelectedIdx(nextSelected);
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Unable to parse pasted list.');
     } finally {
@@ -117,6 +214,7 @@ export function CertificatesView({
   };
 
   const toggleSelectIdx = (idx: number) => {
+    if (duplicateMatchFlags[idx]) return;
     setSelectedIdx((prev) => {
       const next = new Set(prev);
       if (next.has(idx)) next.delete(idx);
@@ -125,8 +223,19 @@ export function CertificatesView({
     });
   };
 
+  const handleConfirmDedupe = async () => {
+    if (dedupePlan.duplicateIds.length === 0) return;
+    setDeduping(true);
+    try {
+      await onRemoveDuplicates(dedupePlan.duplicateIds);
+      setDedupeOpen(false);
+    } finally {
+      setDeduping(false);
+    }
+  };
+
   const handleImportSelected = async () => {
-    const picked = parsedItems.filter((_, i) => selectedIdx.has(i));
+    const picked = parsedItems.filter((_, i) => selectedIdx.has(i) && !duplicateMatchFlags[i]);
     if (picked.length === 0) return;
     setImporting(true);
     setParseError('');
@@ -173,6 +282,49 @@ export function CertificatesView({
         </div>
       </div>
 
+      {dedupePlan.duplicateIds.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-amber-900">
+              <span className="font-semibold">
+                {dedupePlan.duplicateIds.length} duplicate certificate
+                {dedupePlan.duplicateIds.length === 1 ? '' : 's'} found.
+              </span>{' '}
+              Cleanup keeps the most complete entry (earned/highest progress/URL/notes).
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDedupeOpen((v) => !v)}
+                className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg"
+              >
+                {dedupeOpen ? 'Hide details' : 'Review'}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDedupe}
+                disabled={deduping}
+                className="px-3 py-1.5 text-xs font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-60 rounded-lg"
+              >
+                {deduping
+                  ? 'Removing...'
+                  : `Remove ${dedupePlan.duplicateIds.length} duplicate${dedupePlan.duplicateIds.length === 1 ? '' : 's'}`}
+              </button>
+            </div>
+          </div>
+          {dedupeOpen && (
+            <div className="pt-2.5 border-t border-dashed border-amber-300 space-y-1.5 text-xs text-amber-900">
+              {dedupePlan.duplicateGroups.map((group) => (
+                <div key={group.keep.id}>
+                  Keeping <span className="font-semibold">{group.keep.title}</span> — removing{' '}
+                  {group.remove.length} duplicate{group.remove.length === 1 ? '' : 's'}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {certificates.length === 0 ? (
         <EmptyState
           title="No certificate goals yet"
@@ -182,34 +334,126 @@ export function CertificatesView({
         />
       ) : (
         <>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <SegmentedTabs
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={(Object.keys(STATUS_LABELS) as Array<'all' | CertificateStatus>).map((k) => ({
-                value: k,
-                label: STATUS_LABELS[k],
-              }))}
-            />
-            <div className="flex items-center gap-2.5">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search certs..."
-                  className={`${inputCls} pl-8 py-1.5 text-xs w-44 sm:w-52`}
+          <div className="space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <SegmentedTabs
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={(Object.keys(STATUS_LABELS) as Array<'all' | CertificateStatus>).map((k) => ({
+                  value: k,
+                  label: STATUS_LABELS[k],
+                }))}
+              />
+              <div className="flex items-center gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search certs..."
+                    className={`${inputCls} pl-8 py-1.5 text-xs w-44 sm:w-52`}
+                  />
+                </div>
+                <SegmentedTabs
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { value: 'list', label: 'Checklist' },
+                    { value: 'cards', label: 'Cards' },
+                  ]}
                 />
               </div>
-              <SegmentedTabs
-                value={viewMode}
-                onChange={setViewMode}
-                options={[
-                  { value: 'list', label: 'Checklist' },
-                  { value: 'cards', label: 'Cards' },
-                ]}
-              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value)}
+                aria-label="Filter by company"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="all">All companies</option>
+                {providerOptions.map((prov) => (
+                  <option key={prov} value={prov}>
+                    {prov}
+                  </option>
+                ))}
+              </select>
+
+              {categoryOptions.length > 0 && (
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  aria-label="Filter by topic"
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                >
+                  <option value="all">All topics</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                value={priceFilter}
+                onChange={(e) => setPriceFilter(e.target.value as PriceBucket)}
+                aria-label="Filter by price"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="all">All prices</option>
+                <option value="free">Free</option>
+                <option value="free_prep">Free prep / Paid exam</option>
+                <option value="paid">Paid</option>
+                <option value="unknown">Price unspecified</option>
+              </select>
+
+              <select
+                value={lengthFilter}
+                onChange={(e) => setLengthFilter(e.target.value as LengthBucket)}
+                aria-label="Filter by length"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="all">All lengths</option>
+                <option value="short">Quick (≤ 2h)</option>
+                <option value="medium">Medium (2–10h)</option>
+                <option value="long">Long (10h+)</option>
+                <option value="unknown">Length unspecified</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as CertSortOption)}
+                aria-label="Sort certificates"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="default">Sort: Default</option>
+                <option value="provider_asc">Sort: Company (A–Z)</option>
+                <option value="title_asc">Sort: Title (A–Z)</option>
+                <option value="price_asc">Sort: Price (Low → High)</option>
+                <option value="price_desc">Sort: Price (High → Low)</option>
+                <option value="length_asc">Sort: Length (Shortest)</option>
+                <option value="length_desc">Sort: Length (Longest)</option>
+                <option value="progress_desc">Sort: Progress (High → Low)</option>
+                <option value="progress_asc">Sort: Progress (Low → High)</option>
+                <option value="target_asc">Sort: Target date</option>
+              </select>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                >
+                  Clear filters
+                </button>
+              )}
+
+              <span className="ml-auto text-xs text-[#6B7280] font-mono tabular-nums">
+                {filtered.length} / {certificates.length}
+              </span>
             </div>
           </div>
 
@@ -224,6 +468,7 @@ export function CertificatesView({
                   filtered.map((cert) => {
                     const checked = cert.status === 'earned';
                     const href = safeHref(cert.url);
+                    const estLen = formatEstimatedHours(parseCertificateLength(cert).hours);
                     return (
                       <div
                         key={cert.id}
@@ -278,6 +523,12 @@ export function CertificatesView({
                                 <>
                                   <span aria-hidden="true">·</span>
                                   <span>{cert.costNote}</span>
+                                </>
+                              )}
+                              {estLen && cert.hoursLogged === 0 && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">~{estLen}</span>
                                 </>
                               )}
                               <span aria-hidden="true">·</span>
@@ -533,43 +784,61 @@ export function CertificatesView({
             <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-[#111827] tabular-nums">
-                  {selectedIdx.size} of {parsedItems.length} selected
+                  {selectedIdx.size} new selected
+                  {existingDuplicateCount > 0 && (
+                    <span className="font-normal text-[#6B7280]">
+                      {' '}· {existingDuplicateCount} already in list
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedIdx((prev) =>
-                      prev.size === parsedItems.length
-                        ? new Set()
-                        : new Set(parsedItems.map((_, i) => i)),
-                    )
-                  }
+                  onClick={() => {
+                    const selectableCount = parsedItems.length - existingDuplicateCount;
+                    setSelectedIdx((prev) => {
+                      if (selectableCount <= 0 || prev.size === selectableCount) return new Set();
+                      const next = new Set<number>();
+                      parsedItems.forEach((_, i) => {
+                        if (!duplicateMatchFlags[i]) next.add(i);
+                      });
+                      return next;
+                    });
+                  }}
                   className="text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
                 >
-                  {selectedIdx.size === parsedItems.length ? 'Clear all' : 'Select all'}
+                  {selectedIdx.size === parsedItems.length - existingDuplicateCount &&
+                  selectedIdx.size > 0
+                    ? 'Clear all'
+                    : 'Select all new'}
                 </button>
               </div>
 
               <div className="border border-[#E2E6EC] rounded-xl divide-y divide-[#F0F2F5] max-h-[380px] overflow-y-auto stitch-scroll">
                 {parsedItems.map((item, idx) => {
-                  const isSelected = selectedIdx.has(idx);
+                  const isDup = duplicateMatchFlags[idx];
+                  const isSelected = !isDup && selectedIdx.has(idx);
                   const href = safeHref(item.url);
                   return (
                     <div
                       key={`${item.title}_${idx}`}
-                      className="p-3.5 flex items-start gap-3 hover:bg-[#FAFBFC]"
+                      className={`p-3.5 flex items-start gap-3 ${
+                        isDup ? 'bg-[#FAFBFC] opacity-70' : 'hover:bg-[#FAFBFC]'
+                      }`}
                     >
                       <button
                         type="button"
                         onClick={() => toggleSelectIdx(idx)}
-                        aria-label={`Select ${item.title}`}
+                        disabled={isDup}
+                        aria-label={isDup ? `${item.title} already exists` : `Select ${item.title}`}
                         className={`mt-1.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                          isSelected
-                            ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                            : 'bg-white border-[#CBD2DC]'
+                          isDup
+                            ? 'bg-[#E5E7EB] border-[#D1D5DB] text-[#6B7280] cursor-not-allowed'
+                            : isSelected
+                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                              : 'bg-white border-[#CBD2DC]'
                         }`}
                       >
-                        {isSelected && <Check className="w-3 h-3" />}
+                        {(isSelected || isDup) && <Check className="w-3 h-3" />}
                       </button>
                       <ProviderLogo
                         provider={item.provider}
@@ -581,6 +850,11 @@ export function CertificatesView({
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-xs font-semibold text-[#111827]">
                             {item.title}
+                            {isDup && (
+                              <span className="ml-2 text-[11px] font-normal text-[#6B7280]">
+                                Already added
+                              </span>
+                            )}
                           </span>
                           {href && (
                             <a

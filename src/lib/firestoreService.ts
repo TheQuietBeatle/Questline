@@ -41,6 +41,7 @@ import {
 } from './validation';
 import { todayStr } from './dates';
 import { buildSampleStarterData } from './sampleData';
+import { filterUniqueBatch, isSameCertificate, isSameProject } from './dedupe';
 import type {
   AiInsight,
   AiInsightKind,
@@ -277,6 +278,27 @@ export async function deleteOwnerItem(uid: string, sub: string, id: string): Pro
   }
 }
 
+export async function deleteOwnerItemsBatch(uid: string, sub: string, ids: string[]): Promise<number> {
+  const uniqueIds = Array.from(new Set(ids.filter((id) => Boolean(cleanId(id)))));
+  if (uniqueIds.length === 0) return 0;
+  const path = `users/${uid}/${sub}`;
+  try {
+    let deleted = 0;
+    for (let i = 0; i < uniqueIds.length; i += 400) {
+      const chunk = uniqueIds.slice(i, i + 400);
+      const batch = writeBatch(db);
+      for (const id of chunk) {
+        batch.delete(doc(db, 'users', uid, sub, id));
+      }
+      await batch.commit();
+      deleted += chunk.length;
+    }
+    return deleted;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 // --- Inventory ---
 export async function saveInventoryItem(
   uid: string,
@@ -491,12 +513,16 @@ export async function batchAddCertificates(
     costNote: string;
     notes: string;
   }>,
-): Promise<number> {
-  if (items.length === 0) return 0;
+  existing: Array<{ title: string; url?: string }> = [],
+): Promise<{ added: number; skipped: number }> {
+  if (items.length === 0) return { added: 0, skipped: 0 };
+  const { unique, skippedCount } = filterUniqueBatch(items, existing, isSameCertificate);
+  if (unique.length === 0) return { added: 0, skipped: skippedCount };
   const path = `users/${uid}/certificates`;
   try {
     const batch = writeBatch(db);
-    for (const item of items.slice(0, 40)) {
+    const toWrite = unique.slice(0, 40);
+    for (const item of toWrite) {
       const id = makeDocId('cert');
       batch.set(doc(db, 'users', uid, 'certificates', id), {
         ownerId: uid,
@@ -515,7 +541,7 @@ export async function batchAddCertificates(
       });
     }
     await batch.commit();
-    return Math.min(items.length, 40);
+    return { added: toWrite.length, skipped: skippedCount + Math.max(0, unique.length - toWrite.length) };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -664,12 +690,16 @@ export async function batchAddProjects(
     url: string;
     notes: string;
   }>,
-): Promise<number> {
-  if (items.length === 0) return 0;
+  existing: Array<{ title: string; url?: string }> = [],
+): Promise<{ added: number; skipped: number }> {
+  if (items.length === 0) return { added: 0, skipped: 0 };
+  const { unique, skippedCount } = filterUniqueBatch(items, existing, isSameProject);
+  if (unique.length === 0) return { added: 0, skipped: skippedCount };
   const path = `users/${uid}/projects`;
   try {
     const batch = writeBatch(db);
-    for (const item of items.slice(0, 40)) {
+    const toWrite = unique.slice(0, 40);
+    for (const item of toWrite) {
       const id = makeDocId('proj');
       batch.set(doc(db, 'users', uid, 'projects', id), {
         ownerId: uid,
@@ -686,7 +716,7 @@ export async function batchAddProjects(
       });
     }
     await batch.commit();
-    return Math.min(items.length, 40);
+    return { added: toWrite.length, skipped: skippedCount + Math.max(0, unique.length - toWrite.length) };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }

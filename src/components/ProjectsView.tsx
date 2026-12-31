@@ -10,6 +10,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import { parseProjectsFromText } from '../lib/aiClient';
+import {
+  filterUniqueBatch,
+  findDuplicateProject,
+  isSameProject,
+  planProjectDedupe,
+} from '../lib/dedupe';
+import { compareProjects, type ProjectSortOption } from '../lib/filters';
 import type {
   ParsedProjectItem,
   ProjectDifficulty,
@@ -54,6 +61,7 @@ export function ProjectsView({
   onToggleBuilt,
   onBumpProgress,
   onBatchAdd,
+  onRemoveDuplicates,
 }: {
   projects: ProjectIdea[];
   onCreate: () => void;
@@ -62,10 +70,19 @@ export function ProjectsView({
   onToggleBuilt: (proj: ProjectIdea) => void;
   onBumpProgress: (proj: ProjectIdea, delta: number) => void;
   onBatchAdd: (items: ParsedProjectItem[]) => Promise<void>;
+  onRemoveDuplicates: (ids: string[]) => Promise<void>;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<'all' | ProjectDifficulty>('all');
+  const [linkFilter, setLinkFilter] = useState<'all' | 'has_link' | 'no_link'>('all');
+  const [sortBy, setSortBy] = useState<ProjectSortOption>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'cards'>('list');
+
+  // Duplicate cleanup state
+  const [dedupeOpen, setDedupeOpen] = useState(false);
+  const [deduping, setDeduping] = useState(false);
 
   // Paste & Import drawer state
   const [importOpen, setImportOpen] = useState(false);
@@ -76,17 +93,61 @@ export function ProjectsView({
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [importing, setImporting] = useState(false);
 
+  const dedupePlan = useMemo(() => planProjectDedupe(projects), [projects]);
+
+  const duplicateMatchFlags = useMemo(
+    () => parsedItems.map((item) => Boolean(findDuplicateProject(item, projects))),
+    [parsedItems, projects],
+  );
+
+  const existingDuplicateCount = useMemo(
+    () => duplicateMatchFlags.filter(Boolean).length,
+    [duplicateMatchFlags],
+  );
+
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of projects) {
+      if (p.category?.trim()) set.add(p.category.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [projects]);
+
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    difficultyFilter !== 'all' ||
+    linkFilter !== 'all' ||
+    sortBy !== 'default' ||
+    searchQuery.trim().length > 0;
+
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setCategoryFilter('all');
+    setDifficultyFilter('all');
+    setLinkFilter('all');
+    setSortBy('default');
+    setSearchQuery('');
+  };
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return projects.filter((p) => {
-      if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-      if (q) {
-        const hay = `${p.title} ${p.category} ${p.stack} ${p.difficulty} ${p.notes}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [projects, statusFilter, searchQuery]);
+    return projects
+      .filter((p) => {
+        if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+        if (categoryFilter !== 'all' && (p.category || '').trim() !== categoryFilter) return false;
+        if (difficultyFilter !== 'all' && p.difficulty !== difficultyFilter) return false;
+        const hasLink = Boolean(safeHref(p.url));
+        if (linkFilter === 'has_link' && !hasLink) return false;
+        if (linkFilter === 'no_link' && hasLink) return false;
+        if (q) {
+          const hay = `${p.title} ${p.category} ${p.stack} ${p.difficulty} ${p.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => compareProjects(a, b, sortBy));
+  }, [projects, statusFilter, categoryFilter, difficultyFilter, linkFilter, sortBy, searchQuery]);
 
   const builtCount = useMemo(
     () => projects.filter((p) => p.status === 'built').length,
@@ -107,13 +168,19 @@ export function ProjectsView({
     setSelectedIdx(new Set());
     try {
       const result = await parseProjectsFromText(text);
-      const list = result.projects ?? [];
-      if (list.length === 0) {
+      const { unique } = filterUniqueBatch(result.projects ?? [], [], isSameProject);
+      if (unique.length === 0) {
         setParseError('No project ideas were found in the pasted text.');
         return;
       }
-      setParsedItems(list);
-      setSelectedIdx(new Set(list.map((_, i) => i)));
+      setParsedItems(unique);
+      const nextSelected = new Set<number>();
+      unique.forEach((item, i) => {
+        if (!findDuplicateProject(item, projects)) {
+          nextSelected.add(i);
+        }
+      });
+      setSelectedIdx(nextSelected);
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Unable to parse pasted list.');
     } finally {
@@ -122,6 +189,7 @@ export function ProjectsView({
   };
 
   const toggleSelectIdx = (idx: number) => {
+    if (duplicateMatchFlags[idx]) return;
     setSelectedIdx((prev) => {
       const next = new Set(prev);
       if (next.has(idx)) next.delete(idx);
@@ -130,8 +198,19 @@ export function ProjectsView({
     });
   };
 
+  const handleConfirmDedupe = async () => {
+    if (dedupePlan.duplicateIds.length === 0) return;
+    setDeduping(true);
+    try {
+      await onRemoveDuplicates(dedupePlan.duplicateIds);
+      setDedupeOpen(false);
+    } finally {
+      setDeduping(false);
+    }
+  };
+
   const handleImportSelected = async () => {
-    const picked = parsedItems.filter((_, i) => selectedIdx.has(i));
+    const picked = parsedItems.filter((_, i) => selectedIdx.has(i) && !duplicateMatchFlags[i]);
     if (picked.length === 0) return;
     setImporting(true);
     setParseError('');
@@ -178,6 +257,49 @@ export function ProjectsView({
         </div>
       </div>
 
+      {dedupePlan.duplicateIds.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-amber-900">
+              <span className="font-semibold">
+                {dedupePlan.duplicateIds.length} duplicate project
+                {dedupePlan.duplicateIds.length === 1 ? '' : 's'} found.
+              </span>{' '}
+              Cleanup keeps the most complete entry (built/highest progress/URL/notes).
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDedupeOpen((v) => !v)}
+                className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg"
+              >
+                {dedupeOpen ? 'Hide details' : 'Review'}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDedupe}
+                disabled={deduping}
+                className="px-3 py-1.5 text-xs font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-60 rounded-lg"
+              >
+                {deduping
+                  ? 'Removing...'
+                  : `Remove ${dedupePlan.duplicateIds.length} duplicate${dedupePlan.duplicateIds.length === 1 ? '' : 's'}`}
+              </button>
+            </div>
+          </div>
+          {dedupeOpen && (
+            <div className="pt-2.5 border-t border-dashed border-amber-300 space-y-1.5 text-xs text-amber-900">
+              {dedupePlan.duplicateGroups.map((group) => (
+                <div key={group.keep.id}>
+                  Keeping <span className="font-semibold">{group.keep.title}</span> — removing{' '}
+                  {group.remove.length} duplicate{group.remove.length === 1 ? '' : 's'}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {projects.length === 0 ? (
         <EmptyState
           title="No build projects yet"
@@ -187,34 +309,106 @@ export function ProjectsView({
         />
       ) : (
         <>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <SegmentedTabs
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={(Object.keys(STATUS_LABELS) as Array<'all' | ProjectStatus>).map((k) => ({
-                value: k,
-                label: STATUS_LABELS[k],
-              }))}
-            />
-            <div className="flex items-center gap-2.5">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search projects..."
-                  className={`${inputCls} pl-8 py-1.5 text-xs w-44 sm:w-52`}
+          <div className="space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <SegmentedTabs
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={(Object.keys(STATUS_LABELS) as Array<'all' | ProjectStatus>).map((k) => ({
+                  value: k,
+                  label: STATUS_LABELS[k],
+                }))}
+              />
+              <div className="flex items-center gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search projects..."
+                    className={`${inputCls} pl-8 py-1.5 text-xs w-44 sm:w-52`}
+                  />
+                </div>
+                <SegmentedTabs
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { value: 'list', label: 'Checklist' },
+                    { value: 'cards', label: 'Cards' },
+                  ]}
                 />
               </div>
-              <SegmentedTabs
-                value={viewMode}
-                onChange={setViewMode}
-                options={[
-                  { value: 'list', label: 'Checklist' },
-                  { value: 'cards', label: 'Cards' },
-                ]}
-              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {categoryOptions.length > 0 && (
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  aria-label="Filter by category"
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                >
+                  <option value="all">All categories</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                value={difficultyFilter}
+                onChange={(e) => setDifficultyFilter(e.target.value as 'all' | ProjectDifficulty)}
+                aria-label="Filter by difficulty"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="all">All difficulties</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+
+              <select
+                value={linkFilter}
+                onChange={(e) => setLinkFilter(e.target.value as 'all' | 'has_link' | 'no_link')}
+                aria-label="Filter by link"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="all">All links</option>
+                <option value="has_link">Has link</option>
+                <option value="no_link">No link</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as ProjectSortOption)}
+                aria-label="Sort projects"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="default">Sort: Default</option>
+                <option value="title_asc">Sort: Title (A–Z)</option>
+                <option value="category_asc">Sort: Category (A–Z)</option>
+                <option value="difficulty_asc">Sort: Difficulty (Easy → Hard)</option>
+                <option value="difficulty_desc">Sort: Difficulty (Hard → Easy)</option>
+                <option value="progress_desc">Sort: Progress (High → Low)</option>
+                <option value="progress_asc">Sort: Progress (Low → High)</option>
+              </select>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                >
+                  Clear filters
+                </button>
+              )}
+
+              <span className="ml-auto text-xs text-[#6B7280] font-mono tabular-nums">
+                {filtered.length} / {projects.length}
+              </span>
             </div>
           </div>
 
@@ -508,48 +702,71 @@ export function ProjectsView({
             <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-[#111827] tabular-nums">
-                  {selectedIdx.size} of {parsedItems.length} selected
+                  {selectedIdx.size} new selected
+                  {existingDuplicateCount > 0 && (
+                    <span className="font-normal text-[#6B7280]">
+                      {' '}· {existingDuplicateCount} already in list
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedIdx((prev) =>
-                      prev.size === parsedItems.length
-                        ? new Set()
-                        : new Set(parsedItems.map((_, i) => i)),
-                    )
-                  }
+                  onClick={() => {
+                    const selectableCount = parsedItems.length - existingDuplicateCount;
+                    setSelectedIdx((prev) => {
+                      if (selectableCount <= 0 || prev.size === selectableCount) return new Set();
+                      const next = new Set<number>();
+                      parsedItems.forEach((_, i) => {
+                        if (!duplicateMatchFlags[i]) next.add(i);
+                      });
+                      return next;
+                    });
+                  }}
                   className="text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
                 >
-                  {selectedIdx.size === parsedItems.length ? 'Clear all' : 'Select all'}
+                  {selectedIdx.size === parsedItems.length - existingDuplicateCount &&
+                  selectedIdx.size > 0
+                    ? 'Clear all'
+                    : 'Select all new'}
                 </button>
               </div>
 
               <div className="border border-[#E2E6EC] rounded-xl divide-y divide-[#F0F2F5] max-h-[380px] overflow-y-auto stitch-scroll">
                 {parsedItems.map((item, idx) => {
-                  const isSelected = selectedIdx.has(idx);
+                  const isDup = duplicateMatchFlags[idx];
+                  const isSelected = !isDup && selectedIdx.has(idx);
                   const href = safeHref(item.url);
                   return (
                     <div
                       key={`${item.title}_${idx}`}
-                      className="p-3.5 flex items-start gap-3 hover:bg-[#FAFBFC]"
+                      className={`p-3.5 flex items-start gap-3 ${
+                        isDup ? 'bg-[#FAFBFC] opacity-70' : 'hover:bg-[#FAFBFC]'
+                      }`}
                     >
                       <button
                         type="button"
                         onClick={() => toggleSelectIdx(idx)}
-                        aria-label={`Select ${item.title}`}
+                        disabled={isDup}
+                        aria-label={isDup ? `${item.title} already exists` : `Select ${item.title}`}
                         className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                          isSelected
-                            ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                            : 'bg-white border-[#CBD2DC]'
+                          isDup
+                            ? 'bg-[#E5E7EB] border-[#D1D5DB] text-[#6B7280] cursor-not-allowed'
+                            : isSelected
+                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                              : 'bg-white border-[#CBD2DC]'
                         }`}
                       >
-                        {isSelected && <Check className="w-3 h-3" />}
+                        {(isSelected || isDup) && <Check className="w-3 h-3" />}
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-xs font-semibold text-[#111827]">
                             {item.title}
+                            {isDup && (
+                              <span className="ml-2 text-[11px] font-normal text-[#6B7280]">
+                                Already added
+                              </span>
+                            )}
                           </span>
                           {href && (
                             <a
