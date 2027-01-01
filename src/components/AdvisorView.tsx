@@ -1,26 +1,15 @@
 import { useState } from 'react';
 import { BookmarkPlus, Check, Copy, RefreshCw, Send, Sparkles, Trash2 } from 'lucide-react';
 import { askQuestAdvisor } from '../lib/aiClient';
-import type {
-  AiAskResponse,
-  AiBriefingResponse,
-  AiInsight,
-  WorkspaceData,
-} from '../types';
+import type { AiAskResponse, AiBriefingResponse, AiInsight, WorkspaceData } from '../types';
 import { ImageTranscribePicker } from './ImageTranscribePicker';
-import {
-  btnPrimaryCls,
-  btnSecondaryCls,
-  inputCls,
-  Panel,
-  PanelHeader,
-} from './StitchUi';
+import { btnPrimaryCls, btnSecondaryCls, inputCls, Panel, PanelHeader } from './StitchUi';
 
 const QUICK_PROMPTS = [
   'Summarize everything coming up in the next 14 days',
-  'What LARP gear should I pack or fix first?',
-  'Build a study plan balancing my classes, cert, and weekend event',
-  'Which book matches my active character best?',
+  'Which certificate should I finish first?',
+  'Build a study plan around my classes and certificates',
+  'Which project would look best on my CV?',
 ];
 
 export function AdvisorView({
@@ -37,7 +26,12 @@ export function AdvisorView({
   briefingLoading: boolean;
   briefingError: string;
   onGenerateBriefing: (focus?: string) => void;
-  onSaveInsight: (title: string, summaryText: string, items: string[], kind: AiInsight['kind']) => Promise<void>;
+  onSaveInsight: (
+    title: string,
+    summaryText: string,
+    items: string[],
+    kind: AiInsight['kind'],
+  ) => Promise<void>;
   onDeleteInsight: (insight: AiInsight) => void;
 }) {
   const [question, setQuestion] = useState('');
@@ -105,11 +99,9 @@ export function AdvisorView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#111827] tracking-[-0.02em]">
-            AI Quest Advisor
-          </h1>
-          <p className="text-sm text-[#525B6B] mt-1">
-            Gemini-powered summaries, kit prep checks, and study planning drawn directly from your tracker.
+          <h1 className="page-title">AI Advisor</h1>
+          <p className="text-sm text-muted mt-1">
+            Ask about your deadlines, courses and projects. Answers come from what you've tracked.
           </p>
         </div>
         <button
@@ -119,7 +111,7 @@ export function AdvisorView({
           className={btnPrimaryCls}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${briefingLoading ? 'animate-spin' : ''}`} />
-          <span>{briefingLoading ? 'Summarizing...' : 'Refresh quest briefing'}</span>
+          <span>{briefingLoading ? 'Summarizing...' : 'Refresh briefing'}</span>
         </button>
       </div>
 
@@ -139,7 +131,7 @@ export function AdvisorView({
                     type="button"
                     disabled={asking}
                     onClick={() => handleAsk(p)}
-                    className="px-3 py-1.5 text-xs text-[#374151] bg-[#F5F6F8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] border border-[#E2E6EC] rounded-lg transition-colors text-left"
+                    className="px-3 py-1.5 text-xs text-body bg-surface hover:bg-accent-soft hover:text-accent hover:border-accent-line border border-line-strong rounded-full transition-colors text-left"
                   >
                     {p}
                   </button>
@@ -157,7 +149,7 @@ export function AdvisorView({
                   type="text"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Ask about deadlines, packing priorities, reading order, or event prep..."
+                  placeholder="Ask about deadlines, study order or what to build next"
                   className={inputCls}
                 />
                 <button
@@ -171,26 +163,26 @@ export function AdvisorView({
               </form>
 
               {askError && (
-                <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5">
+                <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-lg px-3.5 py-2.5">
                   {askError}
                 </p>
               )}
 
               {latestAnswer && (
-                <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
-                  <h3 className="text-base font-semibold text-[#111827]">{latestAnswer.title}</h3>
-                  <p className="text-sm text-[#374151] leading-relaxed whitespace-pre-wrap">
+                <div className="pt-4 border-t border-line space-y-3">
+                  <h3 className="text-base font-semibold text-ink">{latestAnswer.title}</h3>
+                  <p className="text-sm text-body leading-relaxed whitespace-pre-wrap">
                     {latestAnswer.answer}
                   </p>
                   {latestAnswer.actionItems.length > 0 && (
                     <div>
-                      <div className="text-xs font-semibold text-[#111827] mb-1.5">
+                      <div className="text-xs font-semibold text-ink mb-1.5">
                         Recommended next steps
                       </div>
-                      <ul className="space-y-1.5 text-xs text-[#374151]">
+                      <ul className="space-y-1.5 text-xs text-body">
                         {latestAnswer.actionItems.map((item, idx) => (
                           <li key={idx}>
-                            <span className="font-mono text-[#1D4ED8] mr-2">{idx + 1}.</span>
+                            <span className="tabular-nums text-accent mr-2">{idx + 1}.</span>
                             {item}
                           </li>
                         ))}
@@ -220,7 +212,7 @@ export function AdvisorView({
               />
 
               {transcript && (
-                <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
+                <div className="pt-4 border-t border-line space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <input
                       type="text"
@@ -237,7 +229,7 @@ export function AdvisorView({
                         className={btnSecondaryCls}
                       >
                         {copiedTranscript ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          <Check className="w-3.5 h-3.5 text-done" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
@@ -246,7 +238,9 @@ export function AdvisorView({
                       <button
                         type="button"
                         onClick={() => {
-                          setQuestion(`Summarize and pull action items from this note:\n\n${transcript.slice(0, 600)}`);
+                          setQuestion(
+                            `Summarize and pull action items from this note:\n\n${transcript.slice(0, 600)}`,
+                          );
                           setTranscriptNotice('Inserted into the question box above.');
                         }}
                         className={btnSecondaryCls}
@@ -272,7 +266,7 @@ export function AdvisorView({
                     className={`${inputCls} min-h-[160px] text-xs leading-relaxed font-mono`}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[#6B7280]">
+                    <span className="text-2xs text-faint">
                       {transcriptNotice || `${transcript.length.toLocaleString()} characters`}
                     </span>
                     <button
@@ -281,7 +275,7 @@ export function AdvisorView({
                         setTranscript('');
                         setTranscriptNotice('');
                       }}
-                      className="text-xs font-medium text-[#6B7280] hover:text-rose-700"
+                      className="text-xs font-medium text-faint hover:text-danger"
                     >
                       Clear text
                     </button>
@@ -295,7 +289,7 @@ export function AdvisorView({
           <Panel>
             <PanelHeader
               title="Full workspace briefing"
-              meta="Synthesized across all 6 tracker sections"
+              meta="Covers all five sections of your tracker"
               action={
                 <button
                   type="button"
@@ -303,67 +297,68 @@ export function AdvisorView({
                   disabled={briefingLoading}
                   className={btnSecondaryCls}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                  <Sparkles className="w-3.5 h-3.5 text-accent" />
                   <span>{briefing ? 'Regenerate' : 'Generate'}</span>
                 </button>
               }
             />
             <div className="p-5">
               {briefingError && (
-                <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5 mb-3">
+                <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-lg px-3.5 py-2.5 mb-3">
                   {briefingError}
                 </p>
               )}
               {!briefing && !briefingLoading && (
-                <p className="text-sm text-[#6B7280]">
-                  Click Generate to receive a structured summary of your active quests, upcoming deadlines, gear gaps, and study goals.
+                <p className="text-sm text-faint">
+                  Gemini sums up your deadlines, courses and projects, then suggests what to do
+                  first.
                 </p>
               )}
               {briefingLoading && (
                 <div className="space-y-3 animate-pulse">
-                  <div className="h-4 bg-[#EEF1F5] rounded w-1/2" />
-                  <div className="h-3 bg-[#EEF1F5] rounded w-full" />
-                  <div className="h-3 bg-[#EEF1F5] rounded w-4/5" />
+                  <div className="h-4 bg-subtle rounded w-1/2" />
+                  <div className="h-3 bg-subtle rounded w-full" />
+                  <div className="h-3 bg-subtle rounded w-4/5" />
                 </div>
               )}
               {briefing && !briefingLoading && (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-lg font-semibold text-[#111827]">{briefing.headline}</h3>
-                    <p className="text-sm text-[#374151] mt-1 leading-relaxed">{briefing.summary}</p>
+                    <h3 className="text-lg font-semibold text-ink">{briefing.headline}</h3>
+                    <p className="text-sm text-body mt-1 leading-relaxed">{briefing.summary}</p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-dashed border-[#D6DCE5]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-line">
                     <div>
-                      <div className="text-xs font-semibold text-[#111827] mb-2">Priorities</div>
-                      <ul className="space-y-1.5 text-xs text-[#374151]">
+                      <div className="text-xs font-semibold text-ink mb-2">Priorities</div>
+                      <ul className="space-y-1.5 text-xs text-body">
                         {briefing.priorities.map((p, i) => (
                           <li key={i}>
-                            <span className="font-mono text-[#6B7280] mr-1.5">{i + 1}.</span>
+                            <span className="tabular-nums text-faint mr-1.5">{i + 1}.</span>
                             {p}
                           </li>
                         ))}
                       </ul>
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-[#111827] mb-2">Suggestions</div>
-                      <ul className="space-y-1.5 text-xs text-[#374151]">
+                      <div className="text-xs font-semibold text-ink mb-2">Suggestions</div>
+                      <ul className="space-y-1.5 text-xs text-body">
                         {briefing.suggestions.map((s, i) => (
                           <li key={i}>
-                            <span className="text-[#1D4ED8] mr-1.5">·</span>
+                            <span className="text-accent mr-1.5">·</span>
                             {s}
                           </li>
                         ))}
                       </ul>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-dashed border-[#D6DCE5] text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-line text-xs">
                     <div>
-                      <span className="font-semibold text-[#111827]">LARP prep: </span>
-                      <span className="text-[#525B6B]">{briefing.larpPrepTip}</span>
+                      <span className="font-semibold text-ink">Event prep: </span>
+                      <span className="text-muted">{briefing.eventPrepTip}</span>
                     </div>
                     <div>
-                      <span className="font-semibold text-[#111827]">Study balance: </span>
-                      <span className="text-[#525B6B]">{briefing.studyBalanceTip}</span>
+                      <span className="font-semibold text-ink">Study balance: </span>
+                      <span className="text-muted">{briefing.studyBalanceTip}</span>
                     </div>
                   </div>
                 </div>
@@ -374,40 +369,38 @@ export function AdvisorView({
 
         {/* Saved history */}
         <Panel className="lg:col-span-5">
-          <PanelHeader
-            title="Saved insights"
-            meta={`${data.aiInsights.length} saved notes`}
-          />
-          <div className="divide-y divide-[#F0F2F5]">
+          <PanelHeader title="Saved insights" meta={`${data.aiInsights.length} saved notes`} />
+          <div className="divide-y divide-subtle">
             {data.aiInsights.length === 0 ? (
-              <div className="p-5 text-xs text-[#6B7280]">
-                Generated briefings and answered questions are saved here for quick reference before events or exams.
+              <div className="p-5 text-xs text-faint">
+                Generated briefings and answered questions are saved here for quick reference before
+                events or exams.
               </div>
             ) : (
               data.aiInsights.map((insight) => (
                 <div key={insight.id} className="p-5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[11px] text-[#6B7280] capitalize">{insight.kind}</div>
-                      <h4 className="text-sm font-semibold text-[#111827] mt-0.5">
-                        {insight.title}
-                      </h4>
+                      <div className="text-2xs font-semibold text-accent capitalize">
+                        {insight.kind}
+                      </div>
+                      <h4 className="text-sm font-semibold text-ink mt-0.5">{insight.title}</h4>
                     </div>
                     <button
                       type="button"
                       onClick={() => onDeleteInsight(insight)}
                       aria-label={`Delete ${insight.title}`}
-                      className="p-1.5 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-md shrink-0"
+                      className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <p className="text-xs text-[#525B6B] leading-relaxed">{insight.summaryText}</p>
+                  <p className="text-xs text-muted leading-relaxed">{insight.summaryText}</p>
                   {insight.items.length > 0 && (
-                    <ul className="space-y-1 text-xs text-[#374151] pt-1">
+                    <ul className="space-y-1 text-xs text-body pt-1">
                       {insight.items.slice(0, 4).map((it, idx) => (
                         <li key={idx}>
-                          <span className="text-[#1D4ED8] mr-1.5">·</span>
+                          <span className="text-accent mr-1.5">·</span>
                           {it}
                         </li>
                       ))}

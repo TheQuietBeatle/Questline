@@ -22,17 +22,13 @@ import {
   saveAssignment,
   saveBook,
   saveCertificate,
-  saveCharacter,
   saveEvent,
-  saveInventoryItem,
   saveProject,
   seedSampleWorkspace,
   toggleCertificateEarned,
-  toggleInventoryPacked,
   updateAssignmentStatus,
   updateBookProgress,
   updateCertificateProgress,
-  updateCharacterVitals,
   updateEventStatus,
   updateProjectStatusProgress,
 } from './lib/firestoreService';
@@ -44,9 +40,7 @@ import type {
   AssignmentTask,
   BookEntry,
   CertificateGoal,
-  CharacterSheet,
   EventStatus,
-  InventoryItem,
   NavSection,
   ParsedCertificateItem,
   ParsedProjectItem,
@@ -59,9 +53,8 @@ import type {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SignInScreen } from './components/SignInScreen';
 import { AppShell } from './components/AppShell';
+import { BrandMark } from './components/Brand';
 import { OverviewView } from './components/OverviewView';
-import { CharactersView } from './components/CharactersView';
-import { InventoryView } from './components/InventoryView';
 import { EventsView } from './components/EventsView';
 import { BooksView } from './components/BooksView';
 import { CertificatesView } from './components/CertificatesView';
@@ -73,8 +66,6 @@ import { EntityFormDrawer, type DrawerTarget } from './components/EntityFormDraw
 import { OfflineBanner } from './components/DesktopPwaUi';
 
 const EMPTY_DATA: WorkspaceData = {
-  characters: [],
-  inventory: [],
   events: [],
   books: [],
   certificates: [],
@@ -184,7 +175,7 @@ function QuestlineApp() {
       await seedSampleWorkspace(user.uid);
       setProfile((prev) => (prev ? { ...prev, demoSeeded: true } : prev));
       await refreshAll(user.uid);
-      showToast('Sample LARP kit and deadlines loaded.');
+      showToast('Sample workspace loaded.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to load sample data.');
     } finally {
@@ -220,20 +211,6 @@ function QuestlineApp() {
   };
 
   // --- CRUD Handlers ---
-  const submitCharacter = async (input: Partial<CharacterSheet> & { name: string }, id?: string) => {
-    if (!user) return;
-    await saveCharacter(user.uid, input, id);
-    await refreshAll(user.uid);
-    showToast(id ? 'Character updated.' : 'Character created.');
-  };
-
-  const submitInventory = async (input: Partial<InventoryItem> & { name: string }, id?: string) => {
-    if (!user) return;
-    await saveInventoryItem(user.uid, input, id);
-    await refreshAll(user.uid);
-    showToast(id ? 'Gear item updated.' : 'Gear item added.');
-  };
-
   const submitEvent = async (input: Partial<ScheduleEvent> & { title: string }, id?: string) => {
     if (!user) return;
     await saveEvent(user.uid, input, id);
@@ -275,29 +252,6 @@ function QuestlineApp() {
     await saveProject(user.uid, input, id);
     await refreshAll(user.uid);
     showToast(id ? 'Project updated.' : 'Project added.');
-  };
-
-  const handleUpdateVitals = async (char: CharacterSheet, hpDelta: number, energyDelta: number) => {
-    if (!user) return;
-    const nextHp = Math.max(0, Math.min(char.hpMax, char.hpCurrent + hpDelta));
-    const nextEnergy = Math.max(0, Math.min(char.energyMax, char.energyCurrent + energyDelta));
-    setData((prev) => ({
-      ...prev,
-      characters: prev.characters.map((c) =>
-        c.id === char.id ? { ...c, hpCurrent: nextHp, energyCurrent: nextEnergy } : c,
-      ),
-    }));
-    await updateCharacterVitals(user.uid, char.id, nextHp, nextEnergy);
-  };
-
-  const handleTogglePacked = async (item: InventoryItem) => {
-    if (!user) return;
-    const next = !item.packed;
-    setData((prev) => ({
-      ...prev,
-      inventory: prev.inventory.map((i) => (i.id === item.id ? { ...i, packed: next } : i)),
-    }));
-    await toggleInventoryPacked(user.uid, item.id, next);
   };
 
   const handleChangeEventStatus = async (ev: ScheduleEvent, nextStatus: EventStatus) => {
@@ -463,8 +417,9 @@ function QuestlineApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F5F6F8] flex items-center justify-center">
-        <div className="text-sm font-medium text-[#525B6B]">Loading Questline...</div>
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <BrandMark className="w-12 h-12 text-accent" />
+        <span className="sr-only" role="status">Loading Questline</span>
       </div>
     );
   }
@@ -479,10 +434,8 @@ function QuestlineApp() {
     );
   }
 
-  const displayName = profile?.displayName || user.displayName || 'Adventurer';
+  const displayName = profile?.displayName || user.displayName || 'Your account';
   const navCounts: Partial<Record<NavSection, number>> = {
-    characters: data.characters.length,
-    inventory: data.inventory.length,
     events: data.events.filter((e) => e.status !== 'done').length,
     assignments: data.assignments.filter((a) => a.status !== 'done').length,
     projects: data.projects.filter((p) => p.status !== 'built').length,
@@ -502,13 +455,13 @@ function QuestlineApp() {
     >
       {loadingData ? (
         <div className="space-y-4 animate-pulse">
-          <div className="h-36 bg-white border border-[#E2E6EC] rounded-xl" />
+          <div className="h-36 bg-surface border border-line rounded-xl" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-24 bg-white border border-[#E2E6EC] rounded-xl" />
+              <div key={i} className="h-24 bg-surface border border-line rounded-xl" />
             ))}
           </div>
-          <div className="h-72 bg-white border border-[#E2E6EC] rounded-xl" />
+          <div className="h-72 bg-surface border border-line rounded-xl" />
         </div>
       ) : (
         <>
@@ -521,7 +474,6 @@ function QuestlineApp() {
               onNavigate={setActiveNav}
               onAddEventOnDate={(d) => openQuickCreate('event', d)}
               onToggleAssignmentDone={handleToggleAssignmentDone}
-              onUpdateVitals={handleUpdateVitals}
               briefing={briefing}
               briefingLoading={briefingLoading}
               briefingError={briefingError}
@@ -529,32 +481,9 @@ function QuestlineApp() {
             />
           )}
 
-          {activeNav === 'characters' && (
-            <CharactersView
-              characters={data.characters}
-              inventory={data.inventory}
-              onCreate={() => openQuickCreate('character')}
-              onEdit={(char) => setDrawer({ kind: 'character', record: char })}
-              onDelete={(char) => requestDelete('characters', char.id, char.name)}
-              onUpdateVitals={handleUpdateVitals}
-            />
-          )}
-
-          {activeNav === 'inventory' && (
-            <InventoryView
-              items={data.inventory}
-              characters={data.characters}
-              onCreate={() => openQuickCreate('inventory')}
-              onEdit={(item) => setDrawer({ kind: 'inventory', record: item })}
-              onDelete={(item) => requestDelete('inventory', item.id, item.name)}
-              onTogglePacked={handleTogglePacked}
-            />
-          )}
-
           {activeNav === 'events' && (
             <EventsView
               events={data.events}
-              characters={data.characters}
               onCreate={() => openQuickCreate('event')}
               onEdit={(ev) => setDrawer({ kind: 'event', record: ev })}
               onDelete={(ev) => requestDelete('events', ev.id, ev.title)}
@@ -611,7 +540,6 @@ function QuestlineApp() {
           {activeNav === 'calendar' && (
             <RollingCalendar
               data={data}
-              mode="full"
               onNavigate={setActiveNav}
               onAddEventOnDate={(d) => openQuickCreate('event', d)}
             />
@@ -639,10 +567,7 @@ function QuestlineApp() {
 
       <EntityFormDrawer
         target={drawer}
-        characters={data.characters}
         onClose={() => setDrawer(null)}
-        onSubmitCharacter={submitCharacter}
-        onSubmitInventory={submitInventory}
         onSubmitEvent={submitEvent}
         onSubmitBook={submitBook}
         onSubmitCertificate={submitCertificate}
@@ -658,19 +583,19 @@ function QuestlineApp() {
           aria-modal="true"
         >
           <div
-            className="fixed inset-0 bg-[#111827]/25 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-scrim"
             onClick={() => setConfirmDelete(null)}
           />
-          <div className="relative z-10 w-full max-w-sm bg-white border border-[#E2E6EC] rounded-xl p-6">
-            <h3 className="text-base font-semibold text-[#111827]">Delete entry?</h3>
-            <p className="mt-1.5 text-sm text-[#525B6B]">
+          <div className="relative z-10 w-full max-w-sm glass glass-thick rounded-[28px] p-6">
+            <h3 className="text-base font-semibold text-ink">Delete entry?</h3>
+            <p className="mt-1.5 text-sm text-muted">
               Remove &ldquo;{confirmDelete.label}&rdquo; permanently from your workspace.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="px-3.5 py-2 text-xs font-medium text-[#374151] bg-white border border-[#D8DEE6] hover:bg-[#F5F6F8] rounded-lg"
+                className="px-3.5 py-2 text-xs font-medium text-body bg-surface border border-line-strong hover:bg-canvas rounded-full"
               >
                 Cancel
               </button>
@@ -685,7 +610,7 @@ function QuestlineApp() {
                     showToast(err instanceof Error ? err.message : 'Delete failed.');
                   }
                 }}
-                className="px-3.5 py-2 text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-lg"
+                className="px-3.5 py-2 text-xs font-medium text-on-accent bg-danger-fill hover:bg-danger rounded-full"
               >
                 Delete
               </button>
@@ -696,7 +621,9 @@ function QuestlineApp() {
 
       {/* Toast notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#111827] text-white text-xs font-medium px-4 py-2.5 rounded-lg border border-white/10">
+        <div role="status"
+          className="fixed bottom-5 inset-x-5 sm:left-auto z-50 flex items-center gap-3 glass glass-thick text-ink text-sm font-semibold px-5 py-3.5 rounded-full">
+          <span className="needle w-2.5 h-4 shrink-0" aria-hidden="true" />
           {toast}
         </div>
       )}

@@ -2,8 +2,6 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type NavSection =
   | 'overview'
-  | 'characters'
-  | 'inventory'
   | 'events'
   | 'books'
   | 'certificates'
@@ -21,58 +19,7 @@ export interface UserProfile {
   updatedAt?: Timestamp | Date;
 }
 
-export interface CharacterStats {
-  might: number;
-  agility: number;
-  intellect: number;
-  presence: number;
-  lore: number;
-  resolve: number;
-}
-
-export type CharacterStatus = 'active' | 'reserve' | 'retired';
-
-export interface CharacterSheet {
-  id: string;
-  ownerId: string;
-  name: string;
-  system: string;
-  role: string;
-  faction: string;
-  level: number;
-  status: CharacterStatus;
-  hpCurrent: number;
-  hpMax: number;
-  energyCurrent: number;
-  energyMax: number;
-  stats: CharacterStats;
-  skills: string[];
-  backstory: string;
-  campaignNotes: string;
-  portraitUrl: string;
-  createdAt?: Timestamp | Date;
-  updatedAt?: Timestamp | Date;
-}
-
-export type InventoryCategory = 'weapon' | 'armor' | 'garb' | 'alchemy' | 'camp' | 'prop';
-export type InventoryCondition = 'ready' | 'repair' | 'missing';
-
-export interface InventoryItem {
-  id: string;
-  ownerId: string;
-  name: string;
-  category: InventoryCategory;
-  characterId: string;
-  quantity: number;
-  weightKg: number;
-  condition: InventoryCondition;
-  packed: boolean;
-  location: string;
-  notes: string;
-  createdAt?: Timestamp | Date;
-  updatedAt?: Timestamp | Date;
-}
-
+/** 'larp' is the stored value for a general event; the Firestore rules only accept these four. Labels are in lib/events.ts. */
 export type EventType = 'larp' | 'workshop' | 'social' | 'prep';
 export type EventStatus = 'planned' | 'confirmed' | 'packed' | 'done';
 
@@ -85,7 +32,6 @@ export interface ScheduleEvent {
   endDate: string;   // YYYY-MM-DD
   timeLabel: string;
   location: string;
-  characterId: string;
   status: EventStatus;
   notes: string;
   createdAt?: Timestamp | Date;
@@ -165,7 +111,7 @@ export interface AiBriefingResponse {
   summary: string;
   priorities: string[];
   suggestions: string[];
-  larpPrepTip: string;
+  eventPrepTip: string;
   studyBalanceTip: string;
 }
 
@@ -173,12 +119,6 @@ export interface AiAskResponse {
   title: string;
   answer: string;
   actionItems: string[];
-}
-
-export interface AiCharacterHooksResponse {
-  hookSummary: string;
-  sideQuests: string[];
-  propIdeas: string[];
 }
 
 export interface ParsedCertificateItem {
@@ -218,8 +158,6 @@ export interface ParsedProjectItem {
 }
 
 export interface WorkspaceData {
-  characters: CharacterSheet[];
-  inventory: InventoryItem[];
   events: ScheduleEvent[];
   books: BookEntry[];
   certificates: CertificateGoal[];
@@ -229,8 +167,6 @@ export interface WorkspaceData {
 }
 
 export type QuickCreateKind =
-  | 'character'
-  | 'inventory'
   | 'event'
   | 'book'
   | 'certificate'

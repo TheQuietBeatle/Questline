@@ -1,13 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Check,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Search,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Check, ExternalLink, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { parseCertificatesFromText } from '../lib/aiClient';
 import {
   filterUniqueBatch,
@@ -25,19 +17,18 @@ import {
   type PriceBucket,
 } from '../lib/filters';
 import { formatRelativeDue, formatShortDate } from '../lib/dates';
-import type {
-  CertificateGoal,
-  CertificateStatus,
-  ParsedCertificateItem,
-} from '../types';
+import type { CertificateGoal, CertificateStatus, ParsedCertificateItem } from '../types';
 import { ImageTranscribePicker } from './ImageTranscribePicker';
 import { ProviderLogo } from './ProviderLogo';
 import {
+  Badge,
   btnPrimaryCls,
+  CheckBox,
   btnSecondaryCls,
   EmptyState,
   inputCls,
   Panel,
+  selectCls,
   ProgressBar,
   SegmentedTabs,
   SlideDrawer,
@@ -99,10 +90,7 @@ export function CertificatesView({
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [importing, setImporting] = useState(false);
 
-  const dedupePlan = useMemo(
-    () => planCertificateDedupe(certificates),
-    [certificates],
-  );
+  const dedupePlan = useMemo(() => planCertificateDedupe(certificates), [certificates]);
 
   const duplicateMatchFlags = useMemo(
     () => parsedItems.map((item) => Boolean(findDuplicateCertificate(item, certificates))),
@@ -157,9 +145,11 @@ export function CertificatesView({
         if (providerFilter !== 'all' && c.provider.trim() !== providerFilter) return false;
         if (categoryFilter !== 'all' && (c.category || '').trim() !== categoryFilter) return false;
         if (priceFilter !== 'all' && parseCertificateCost(c).bucket !== priceFilter) return false;
-        if (lengthFilter !== 'all' && parseCertificateLength(c).bucket !== lengthFilter) return false;
+        if (lengthFilter !== 'all' && parseCertificateLength(c).bucket !== lengthFilter)
+          return false;
         if (q) {
-          const hay = `${c.title} ${c.provider} ${c.category} ${c.costNote} ${c.notes}`.toLowerCase();
+          const hay =
+            `${c.title} ${c.provider} ${c.category} ${c.costNote} ${c.notes}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -259,11 +249,9 @@ export function CertificatesView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#111827] tracking-[-0.02em]">
-            Certificates &amp; Courses
-          </h1>
-          <p className="text-sm text-[#525B6B] mt-1 tabular-nums">
-            {earnedCount} / {certificates.length} checked off · {totalHours} study hours logged
+          <h1 className="page-title">Certificates</h1>
+          <p className="text-sm text-muted mt-1 tabular-nums">
+            {earnedCount} of {certificates.length} earned, {totalHours} study hours logged
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -275,7 +263,7 @@ export function CertificatesView({
             }}
             className={btnSecondaryCls}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8]" />
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
             <span>Import text / file</span>
           </button>
           <button type="button" onClick={onCreate} className={btnPrimaryCls}>
@@ -286,9 +274,9 @@ export function CertificatesView({
       </div>
 
       {dedupePlan.duplicateIds.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+        <div className="bg-warn-soft border border-warn-line rounded-xl p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-amber-900">
+            <div className="text-xs text-warn">
               <span className="font-semibold">
                 {dedupePlan.duplicateIds.length} duplicate certificate
                 {dedupePlan.duplicateIds.length === 1 ? '' : 's'} found.
@@ -299,7 +287,7 @@ export function CertificatesView({
               <button
                 type="button"
                 onClick={() => setDedupeOpen((v) => !v)}
-                className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg"
+                className="px-3 py-1.5 text-xs font-medium text-warn bg-surface border border-warn-line hover:bg-warn-soft rounded-lg"
               >
                 {dedupeOpen ? 'Hide details' : 'Review'}
               </button>
@@ -307,7 +295,7 @@ export function CertificatesView({
                 type="button"
                 onClick={handleConfirmDedupe}
                 disabled={deduping}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-60 rounded-lg"
+                className="px-3 py-1.5 text-xs font-medium text-on-accent bg-warn hover:bg-warn-fill disabled:opacity-60 rounded-lg"
               >
                 {deduping
                   ? 'Removing...'
@@ -316,7 +304,7 @@ export function CertificatesView({
             </div>
           </div>
           {dedupeOpen && (
-            <div className="pt-2.5 border-t border-dashed border-amber-300 space-y-1.5 text-xs text-amber-900">
+            <div className="pt-2.5 border-t border-dashed border-warn-line space-y-1.5 text-xs text-warn">
               {dedupePlan.duplicateGroups.map((group) => (
                 <div key={group.keep.id}>
                   Keeping <span className="font-semibold">{group.keep.title}</span> — removing{' '}
@@ -342,14 +330,16 @@ export function CertificatesView({
               <SegmentedTabs
                 value={statusFilter}
                 onChange={setStatusFilter}
-                options={(Object.keys(STATUS_LABELS) as Array<'all' | CertificateStatus>).map((k) => ({
-                  value: k,
-                  label: STATUS_LABELS[k],
-                }))}
+                options={(Object.keys(STATUS_LABELS) as Array<'all' | CertificateStatus>).map(
+                  (k) => ({
+                    value: k,
+                    label: STATUS_LABELS[k],
+                  }),
+                )}
               />
               <div className="flex items-center gap-2.5">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+                <div className="relative min-w-0 flex-1 sm:flex-none">
+                  <Search className="w-3.5 h-3.5 text-faint absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={searchQuery}
@@ -358,14 +348,16 @@ export function CertificatesView({
                     className={`${inputCls} pl-8 py-1.5 text-xs w-44 sm:w-52`}
                   />
                 </div>
-                <SegmentedTabs
-                  value={viewMode}
-                  onChange={setViewMode}
-                  options={[
-                    { value: 'list', label: 'Checklist' },
-                    { value: 'cards', label: 'Cards' },
-                  ]}
-                />
+                <div className="shrink-0">
+                  <SegmentedTabs
+                    value={viewMode}
+                    onChange={setViewMode}
+                    options={[
+                      { value: 'list', label: 'Checklist' },
+                      { value: 'cards', label: 'Cards' },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
 
@@ -374,7 +366,7 @@ export function CertificatesView({
                 value={providerFilter}
                 onChange={(e) => setProviderFilter(e.target.value)}
                 aria-label="Filter by company"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="all">All companies</option>
                 {providerOptions.map((prov) => (
@@ -389,7 +381,7 @@ export function CertificatesView({
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   aria-label="Filter by topic"
-                  className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                  className={selectCls}
                 >
                   <option value="all">All topics</option>
                   {categoryOptions.map((cat) => (
@@ -404,7 +396,7 @@ export function CertificatesView({
                 value={priceFilter}
                 onChange={(e) => setPriceFilter(e.target.value as PriceBucket)}
                 aria-label="Filter by price"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="all">All prices</option>
                 <option value="free">Free</option>
@@ -417,7 +409,7 @@ export function CertificatesView({
                 value={lengthFilter}
                 onChange={(e) => setLengthFilter(e.target.value as LengthBucket)}
                 aria-label="Filter by length"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="all">All lengths</option>
                 <option value="short">Quick (≤ 2h)</option>
@@ -430,7 +422,7 @@ export function CertificatesView({
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as CertSortOption)}
                 aria-label="Sort certificates"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="default">Sort: Default</option>
                 <option value="provider_asc">Sort: Company (A–Z)</option>
@@ -448,13 +440,13 @@ export function CertificatesView({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="px-2.5 py-1.5 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                  className="px-2.5 py-1.5 text-xs font-medium text-accent hover:text-accent-hover"
                 >
                   Clear filters
                 </button>
               )}
 
-              <span className="ml-auto text-xs text-[#6B7280] font-mono tabular-nums">
+              <span className="ml-auto text-xs text-faint tabular-nums">
                 {filtered.length} / {certificates.length}
               </span>
             </div>
@@ -462,9 +454,9 @@ export function CertificatesView({
 
           {viewMode === 'list' ? (
             <Panel className="overflow-hidden">
-              <div className="divide-y divide-[#F0F2F5]">
+              <div className="divide-y divide-subtle">
                 {filtered.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#6B7280]">
+                  <div className="p-8 text-center text-xs text-faint">
                     No certificates match your filters.
                   </div>
                 ) : (
@@ -475,26 +467,19 @@ export function CertificatesView({
                     return (
                       <div
                         key={cert.id}
-                        className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFBFC] transition-colors"
+                        className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-raised transition-colors"
                       >
                         <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => onToggleEarned(cert)}
-                            aria-label={
+                          <CheckBox
+                            checked={checked}
+                            onToggle={() => onToggleEarned(cert)}
+                            label={
                               checked
-                                ? `Mark ${cert.title} not completed`
-                                : `Check off ${cert.title} as earned`
+                                ? `Mark ${cert.title} not earned`
+                                : `Mark ${cert.title} earned`
                             }
-                            title={checked ? 'Mark incomplete' : 'Check off as done'}
-                            className={`mt-2 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                              checked
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-white border-[#CBD2DC] hover:border-[#1D4ED8]'
-                            }`}
-                          >
-                            {checked && <Check className="w-3.5 h-3.5" />}
-                          </button>
+                            className="mt-2"
+                          />
 
                           <ProviderLogo
                             provider={cert.provider}
@@ -503,79 +488,75 @@ export function CertificatesView({
                           />
 
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                               <span
-                                className={`text-[14px] font-semibold ${
-                                  checked
-                                    ? 'line-through text-[#9CA3AF]'
-                                    : 'text-[#111827]'
+                                className={`text-[15px] font-semibold ${
+                                  checked ? 'line-through text-faint' : 'text-ink'
                                 }`}
                               >
                                 {cert.title}
                               </span>
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6B7280]">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-faint">
                               <span>{cert.provider}</span>
-                              {cert.category && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{cert.category}</span>
-                                </>
-                              )}
-                              {cert.costNote && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{cert.costNote}</span>
-                                </>
-                              )}
+                              {cert.category && <span>{cert.category}</span>}
+                              {cert.costNote && <span>{cert.costNote}</span>}
                               {estLen && cert.hoursLogged === 0 && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums">~{estLen}</span>
-                                </>
+                                <span className="tabular-nums">~{estLen}</span>
                               )}
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">
-                                {checked ? 'Earned' : `${cert.progress}%`}
-                                {cert.hoursLogged > 0 ? ` · ${cert.hoursLogged}h` : ''}
-                              </span>
+                              {cert.hoursLogged > 0 && (
+                                <span className="tabular-nums">{cert.hoursLogged}h logged</span>
+                              )}
                               {cert.targetDate && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums">
-                                    Target {formatShortDate(cert.targetDate)}
-                                  </span>
-                                </>
+                                <span className="tabular-nums">
+                                  Target {formatShortDate(cert.targetDate)}
+                                </span>
                               )}
                             </div>
                             {cert.notes && (
-                              <p className="mt-1 text-xs text-[#525B6B] line-clamp-2">
-                                {cert.notes}
-                              </p>
+                              <p className="mt-1 text-xs text-muted line-clamp-2">{cert.notes}</p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0 pl-8 sm:pl-0">
+                        <div className="pl-9 sm:pl-0 w-full sm:w-36 shrink-0">
+                          {checked ? (
+                            <Badge tone="done">Earned</Badge>
+                          ) : cert.status === 'wishlist' && cert.progress === 0 ? (
+                            <Badge>Wishlist</Badge>
+                          ) : (
+                            <>
+                              <div className="flex items-baseline justify-between text-2xs text-muted mb-1">
+                                <span>{STATUS_LABELS[cert.status]}</span>
+                                <span className="tabular-nums font-semibold text-ink">
+                                  {cert.progress}%
+                                </span>
+                              </div>
+                              <ProgressBar value={cert.progress} label={`${cert.title} progress`} />
+                            </>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0 pl-9 sm:pl-0 sm:w-[212px] sm:justify-end">
                           {href ? (
                             <a
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-lg transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent bg-accent-soft hover:bg-accent-soft border border-accent-line rounded-lg transition-colors whitespace-nowrap"
                             >
                               <span>Open link</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           ) : (
-                            <span className="text-[11px] text-[#9CA3AF] px-2">No link</span>
+                            <span className="text-2xs text-faint px-2">No link</span>
                           )}
                           {!checked && (
                             <button
                               type="button"
                               onClick={() => onLogStudy(cert, 10, 1)}
                               title="Log 1 hour and +10% progress"
-                              className="px-2.5 py-1.5 text-[11px] font-mono text-[#374151] bg-white border border-[#D8DEE6] hover:bg-[#F5F6F8] rounded-lg whitespace-nowrap"
+                              className="px-2.5 py-1.5 text-2xs tabular-nums text-body bg-surface border border-line-strong hover:bg-canvas rounded-lg whitespace-nowrap"
                             >
                               +1h
                             </button>
@@ -584,7 +565,7 @@ export function CertificatesView({
                             type="button"
                             onClick={() => onEdit(cert)}
                             aria-label={`Edit ${cert.title}`}
-                            className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F0F2F5] rounded-md"
+                            className="p-1.5 text-faint hover:text-ink hover:bg-subtle rounded-md"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -592,7 +573,7 @@ export function CertificatesView({
                             type="button"
                             onClick={() => onDelete(cert)}
                             aria-label={`Delete ${cert.title}`}
-                            className="p-1.5 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-md"
+                            className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -606,7 +587,7 @@ export function CertificatesView({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filtered.length === 0 ? (
-                <Panel className="md:col-span-2 p-8 text-center text-xs text-[#6B7280]">
+                <Panel className="md:col-span-2 p-8 text-center text-xs text-faint">
                   No certificates match this filter.
                 </Panel>
               ) : (
@@ -618,50 +599,42 @@ export function CertificatesView({
                       <div>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => onToggleEarned(cert)}
-                              aria-label={checked ? `Uncheck ${cert.title}` : `Check ${cert.title}`}
-                              className={`mt-2 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                            <CheckBox
+                              checked={checked}
+                              onToggle={() => onToggleEarned(cert)}
+                              label={
                                 checked
-                                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-white border-[#CBD2DC] hover:border-[#1D4ED8]'
-                              }`}
-                            >
-                              {checked && <Check className="w-3.5 h-3.5" />}
-                            </button>
+                                  ? `Mark ${cert.title} not earned`
+                                  : `Mark ${cert.title} earned`
+                              }
+                              className="mt-2"
+                            />
                             <ProviderLogo
                               provider={cert.provider}
                               title={cert.title}
                               url={cert.url}
                             />
                             <div className="min-w-0">
-                              <div className="text-xs text-[#6B7280]">
-                                {cert.provider}
-                                {cert.category ? ` · ${cert.category}` : ''} · {STATUS_LABELS[cert.status]}
+                              <div className="text-xs text-faint">
+                                {[cert.provider, cert.category, STATUS_LABELS[cert.status]]
+                                  .filter(Boolean)
+                                  .join(', ')}
                               </div>
                               <h3
                                 className={`text-base font-semibold mt-1 ${
-                                  checked ? 'line-through text-[#9CA3AF]' : 'text-[#111827]'
+                                  checked ? 'line-through text-faint' : 'text-ink'
                                 }`}
                               >
                                 {cert.title}
                               </h3>
-                              <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[#525B6B]">
-                                <span className="font-mono tabular-nums">{cert.hoursLogged} hrs</span>
-                                {cert.costNote && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span>{cert.costNote}</span>
-                                  </>
-                                )}
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted">
+                                <span className="tabular-nums">{cert.hoursLogged} hrs</span>
+                                {cert.costNote && <span>{cert.costNote}</span>}
                                 {cert.targetDate && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="font-mono tabular-nums">
-                                      Target {formatShortDate(cert.targetDate)} ({formatRelativeDue(cert.targetDate)})
-                                    </span>
-                                  </>
+                                  <span className="tabular-nums">
+                                    Target {formatShortDate(cert.targetDate)} (
+                                    {formatRelativeDue(cert.targetDate)})
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -671,7 +644,7 @@ export function CertificatesView({
                               type="button"
                               onClick={() => onEdit(cert)}
                               aria-label={`Edit ${cert.title}`}
-                              className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F0F2F5] rounded-md"
+                              className="p-1.5 text-faint hover:text-ink hover:bg-subtle rounded-md"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -679,21 +652,21 @@ export function CertificatesView({
                               type="button"
                               onClick={() => onDelete(cert)}
                               aria-label={`Delete ${cert.title}`}
-                              className="p-1.5 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-md"
+                              className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
                         {cert.notes && (
-                          <p className="mt-3 text-xs text-[#525B6B] leading-relaxed">{cert.notes}</p>
+                          <p className="mt-3 text-xs text-muted leading-relaxed">{cert.notes}</p>
                         )}
                       </div>
 
-                      <div className="mt-5 pt-4 border-t border-dashed border-[#D6DCE5]">
+                      <div className="mt-5 pt-4 border-t border-line">
                         <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="font-medium text-[#374151]">Readiness progress</span>
-                          <span className="font-mono tabular-nums text-[#111827]">{cert.progress}%</span>
+                          <span className="font-medium text-body">Readiness progress</span>
+                          <span className="tabular-nums text-ink">{cert.progress}%</span>
                         </div>
                         <ProgressBar
                           value={cert.progress}
@@ -706,14 +679,14 @@ export function CertificatesView({
                                 <button
                                   type="button"
                                   onClick={() => onLogStudy(cert, 5, 1)}
-                                  className="px-2.5 py-1 text-xs font-mono border border-[#D8DEE6] rounded-md hover:bg-[#F5F6F8] text-[#1F2937]"
+                                  className="px-2.5 py-1 text-xs tabular-nums border border-line-strong rounded-md hover:bg-canvas text-body"
                                 >
                                   +1h / +5%
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => onLogStudy(cert, 10, 2)}
-                                  className="px-2.5 py-1 text-xs font-mono border border-[#D8DEE6] rounded-md hover:bg-[#F5F6F8] text-[#1F2937]"
+                                  className="px-2.5 py-1 text-xs tabular-nums border border-line-strong rounded-md hover:bg-canvas text-body"
                                 >
                                   +2h / +10%
                                 </button>
@@ -725,7 +698,7 @@ export function CertificatesView({
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover"
                             >
                               <span>Open link</span>
                               <ExternalLink className="w-3 h-3" />
@@ -774,14 +747,15 @@ export function CertificatesView({
                   setParseError('');
                 }}
               />
-              <p className="text-[11px] text-[#6B7280]">
-                Only the extracted text is kept — uploaded images and PDFs are discarded immediately and never saved.
+              <p className="text-2xs text-faint">
+                Only the extracted text is kept — uploaded images and PDFs are discarded immediately
+                and never saved.
               </p>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-[#374151] mb-1.5">
+            <label className="block text-xs font-medium text-body mb-1.5">
               {rawText.trim() ? 'Text ready to extract (editable)' : 'Paste your list or notes'}
             </label>
             <textarea
@@ -793,7 +767,7 @@ export function CertificatesView({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-[#6B7280]">
+            <span className="text-2xs text-faint">
               Only keeps real https:// links found in your text.
             </span>
             <button
@@ -808,19 +782,20 @@ export function CertificatesView({
           </div>
 
           {parseError && (
-            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+            <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-lg px-3 py-2">
               {parseError}
             </p>
           )}
 
           {parsedItems.length > 0 && (
-            <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
+            <div className="pt-4 border-t border-line space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-[#111827] tabular-nums">
+                <div className="text-xs font-semibold text-ink tabular-nums">
                   {selectedIdx.size} new selected
                   {existingDuplicateCount > 0 && (
-                    <span className="font-normal text-[#6B7280]">
-                      {' '}· {existingDuplicateCount} already in list
+                    <span className="font-normal text-faint">
+                      {', '}
+                      {existingDuplicateCount} already in list
                     </span>
                   )}
                 </div>
@@ -837,7 +812,7 @@ export function CertificatesView({
                       return next;
                     });
                   }}
-                  className="text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                  className="text-xs font-medium text-accent hover:text-accent-hover"
                 >
                   {selectedIdx.size === parsedItems.length - existingDuplicateCount &&
                   selectedIdx.size > 0
@@ -846,7 +821,7 @@ export function CertificatesView({
                 </button>
               </div>
 
-              <div className="border border-[#E2E6EC] rounded-xl divide-y divide-[#F0F2F5] max-h-[380px] overflow-y-auto stitch-scroll">
+              <div className="border border-line rounded-xl divide-y divide-subtle max-h-[380px] overflow-y-auto stitch-scroll">
                 {parsedItems.map((item, idx) => {
                   const isDup = duplicateMatchFlags[idx];
                   const isSelected = !isDup && selectedIdx.has(idx);
@@ -855,7 +830,7 @@ export function CertificatesView({
                     <div
                       key={`${item.title}_${idx}`}
                       className={`p-3.5 flex items-start gap-3 ${
-                        isDup ? 'bg-[#FAFBFC] opacity-70' : 'hover:bg-[#FAFBFC]'
+                        isDup ? 'bg-raised opacity-70' : 'hover:bg-raised'
                       }`}
                     >
                       <button
@@ -865,10 +840,10 @@ export function CertificatesView({
                         aria-label={isDup ? `${item.title} already exists` : `Select ${item.title}`}
                         className={`mt-1.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                           isDup
-                            ? 'bg-[#E5E7EB] border-[#D1D5DB] text-[#6B7280] cursor-not-allowed'
+                            ? 'bg-line border-line-strong text-faint cursor-not-allowed'
                             : isSelected
-                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                              : 'bg-white border-[#CBD2DC]'
+                              ? 'bg-accent border-accent text-on-accent'
+                              : 'bg-surface border-line-strong'
                         }`}
                       >
                         {(isSelected || isDup) && <Check className="w-3 h-3" />}
@@ -881,10 +856,10 @@ export function CertificatesView({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#111827]">
+                          <span className="text-xs font-semibold text-ink">
                             {item.title}
                             {isDup && (
-                              <span className="ml-2 text-[11px] font-normal text-[#6B7280]">
+                              <span className="ml-2 text-2xs font-normal text-faint">
                                 Already added
                               </span>
                             )}
@@ -894,21 +869,17 @@ export function CertificatesView({
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:text-[#1E40AF] shrink-0"
+                              className="inline-flex items-center gap-1 text-2xs font-medium text-accent hover:text-accent-hover shrink-0"
                             >
                               <span>Link</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
-                        <div className="text-[11px] text-[#6B7280] mt-0.5">
-                          {[item.provider, item.category, item.costNote]
-                            .filter(Boolean)
-                            .join(' · ')}
+                        <div className="text-2xs text-faint mt-0.5">
+                          {[item.provider, item.category, item.costNote].filter(Boolean).join(', ')}
                         </div>
-                        {item.notes && (
-                          <p className="text-[11px] text-[#525B6B] mt-1">{item.notes}</p>
-                        )}
+                        {item.notes && <p className="text-2xs text-muted mt-1">{item.notes}</p>}
                       </div>
                     </div>
                   );
