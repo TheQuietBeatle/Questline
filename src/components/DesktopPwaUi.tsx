@@ -21,7 +21,7 @@ export function DesktopInstallButton() {
       <button
         type="button"
         onClick={handleClick}
-        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-shell-text hover:text-white border border-shell-line hover:bg-shell-raised rounded-lg transition-colors whitespace-nowrap"
+        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-body hover:text-ink border border-ink/15 hover:bg-ink/5 rounded-full transition-colors whitespace-nowrap"
       >
         <MonitorDown className="w-4 h-4 shrink-0" />
         <span>{isInstallable ? 'Install desktop app' : 'Run as desktop app'}</span>

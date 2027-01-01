@@ -28,7 +28,7 @@ All features below are verified in the codebase.
   - <!-- Screenshot placeholder --> ![30-Day Calendar (placeholder)](docs/screenshots/07-calendar-30-day.png)
 - **AI Quest Advisor (`src/components/AdvisorView.tsx`, `server.ts`)** — Server-side Express proxy calling Google Gemini (`gemini-helium` via `@google/genai` Interactions API) for workspace briefings (`POST /api/ai/briefing`), planning Q&A (`POST /api/ai/ask`) with saved insight history, and structured list extraction for certificates and projects.
 - **Owner-scoped Firebase Auth & Firestore (`firestore.rules`, `src/lib/firebase.ts`)** — Google Sign-In (`signInWithPopup`) with strict owner-only read/write rules, `email_verified == true` requirement for writes, strict field allowlists, safe URL validation (`https://` or local `/` paths only), and server timestamp enforcement.
-- **Installable desktop PWA (`vite.config.ts`, `src/components/DesktopPwaUi.tsx`, `src/lib/usePWAInstall.ts`)** — Configured with `vite-plugin-pwa` (Workbox service worker, standalone manifest, generated icons in `public/`, bundled font, install guide dialog, and offline shell banner).
+- **Installable desktop PWA (`vite.config.ts`, `src/components/DesktopPwaUi.tsx`, `src/lib/usePWAInstall.ts`)** — Configured with `vite-plugin-pwa` (Workbox service worker, standalone manifest, generated icons in `public/`, bundled Inter font, install guide dialog, and offline shell banner).
 
 ## Brand
 

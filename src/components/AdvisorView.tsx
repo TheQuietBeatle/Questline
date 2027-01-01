@@ -169,7 +169,7 @@ export function AdvisorView({
               )}
 
               {latestAnswer && (
-                <div className="pt-4 border-t border-dashed border-seam space-y-3">
+                <div className="pt-4 border-t border-line space-y-3">
                   <h3 className="text-base font-semibold text-ink">{latestAnswer.title}</h3>
                   <p className="text-sm text-body leading-relaxed whitespace-pre-wrap">
                     {latestAnswer.answer}
@@ -212,7 +212,7 @@ export function AdvisorView({
               />
 
               {transcript && (
-                <div className="pt-4 border-t border-dashed border-seam space-y-3">
+                <div className="pt-4 border-t border-line space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <input
                       type="text"
@@ -327,7 +327,7 @@ export function AdvisorView({
                     <h3 className="text-lg font-semibold text-ink">{briefing.headline}</h3>
                     <p className="text-sm text-body mt-1 leading-relaxed">{briefing.summary}</p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-dashed border-seam">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-line">
                     <div>
                       <div className="text-xs font-semibold text-ink mb-2">Priorities</div>
                       <ul className="space-y-1.5 text-xs text-body">
@@ -351,7 +351,7 @@ export function AdvisorView({
                       </ul>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-dashed border-seam text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-line text-xs">
                     <div>
                       <span className="font-semibold text-ink">Event prep: </span>
                       <span className="text-muted">{briefing.eventPrepTip}</span>

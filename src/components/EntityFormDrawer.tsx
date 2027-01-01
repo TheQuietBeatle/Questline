@@ -792,7 +792,7 @@ export function EntityFormDrawer({
           </>
         )}
 
-        <div className="pt-4 border-t border-dashed border-seam flex items-center justify-end gap-2.5">
+        <div className="pt-4 border-t border-line flex items-center justify-end gap-2.5">
           <button type="button" onClick={onClose} className={btnSecondaryCls}>
             Cancel
           </button>

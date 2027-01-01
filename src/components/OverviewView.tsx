@@ -360,7 +360,7 @@ export function OverviewView({
                     ))}
                   </ol>
                   {briefing.eventPrepTip && (
-                    <p className="mt-4 pt-4 border-t border-dashed border-seam text-sm text-muted">
+                    <p className="mt-4 pt-4 border-t border-line text-sm text-muted">
                       {briefing.eventPrepTip}
                     </p>
                   )}

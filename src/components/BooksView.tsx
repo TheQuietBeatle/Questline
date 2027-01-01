@@ -110,7 +110,7 @@ export function BooksView({
                     )}
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-dashed border-seam">
+                  <div className="mt-5 pt-4 border-t border-line">
                     <div className="flex items-center justify-between text-xs mb-1.5">
                       <span className="tabular-nums text-body">
                         {book.pagesRead} / {book.totalPages} pages ({pct}%)

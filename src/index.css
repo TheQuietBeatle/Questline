@@ -1,4 +1,4 @@
-@import "@fontsource-variable/familjen-grotesk";
+@import "@fontsource-variable/inter/opsz.css";
 @import "tailwindcss";
 
 /*
@@ -8,21 +8,22 @@
  * only, so the dark theme is a swap of values in [data-theme="dark"].
  */
 @theme {
-  --font-sans: "Familjen Grotesk Variable", "Familjen Grotesk", system-ui, sans-serif;
+  /* San Francisco on Apple devices. Apple does not license it for web use elsewhere, so other systems get Inter. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Inter Variable", system-ui, sans-serif;
   --font-display: var(--font-sans);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
-  --text-2xs: 0.75rem;
+  --text-2xs: 0.71875rem;
   --text-2xs--line-height: 1rem;
-  --text-xs: 0.8125rem;
+  --text-xs: 0.78125rem;
   --text-xs--line-height: 1.15rem;
-  --text-sm: 0.90625rem;
+  --text-sm: 0.875rem;
   --text-sm--line-height: 1.35rem;
 
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-lg: 7px;
-  --radius-xl: 12px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 20px;
 
   --color-canvas: #EEF0EF;
   --color-surface: #FFFFFF;
@@ -60,18 +61,28 @@
   --color-book: #7A5C46;
   --color-book-soft: #F1EAE4;
 
-  --color-shell: #14213A;
-  --color-shell-raised: #22314F;
-  --color-shell-line: #34456A;
-  --color-shell-text: #C9D2E1;
-  --color-shell-faint: #93A1B9;
   --color-scrim: rgb(10 17 32 / 0.5);
 
-  --animate-drawer: drawer-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Flat shapes behind the page, for the glass to bend. */
+  --color-night: #14213A;
+  --color-backdrop-ring: #BDCDE8;
+  --color-backdrop-needle: #F4D288;
+
+  --ease-glass: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --animate-drawer: drawer-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  --animate-menu: menu-in 280ms cubic-bezier(0.3, 1.25, 0.5, 1);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --color-backdrop-ring: #24407A;
+  --color-backdrop-needle: #A87D1E;
+  --glass-tint: rgb(28 40 64 / 0.58);
+  --glass-thick: rgb(24 35 57 / 0.88);
+  --glass-edge: rgb(255 255 255 / 0.16);
+  --glass-shine: rgb(255 255 255 / 0.22);
+  --glass-rim: rgb(0 0 0 / 0.3);
+  --glass-shade: rgb(0 0 0 / 0.45);
   --color-canvas: #0E1626;
   --color-surface: #162136;
   --color-raised: #1B2840;
@@ -106,17 +117,27 @@
   --color-book: #C9A88F;
   --color-book-soft: #33291F;
 
-  --color-shell: #0A1120;
-  --color-shell-raised: #1B2840;
-  --color-shell-line: #2C3B58;
   --color-scrim: rgb(3 7 16 / 0.65);
 }
 
+/* Glass does not fade. It slides or grows from the control that opened it. */
 @keyframes drawer-in {
-  from { transform: translateX(24px); opacity: 0; }
+  from { transform: translateX(calc(100% + 24px)); }
+}
+@keyframes menu-in {
+  from { transform: scale(0.4, 0.2); }
 }
 
 @layer base {
+  :root {
+    --glass-tint: rgb(255 255 255 / 0.5);
+    --glass-thick: rgb(255 255 255 / 0.88);
+    --glass-edge: rgb(255 255 255 / 0.75);
+    --glass-shine: rgb(255 255 255 / 0.95);
+    --glass-rim: rgb(20 33 58 / 0.1);
+    --glass-shade: rgb(20 33 58 / 0.24);
+  }
+
   html {
     background-color: var(--color-canvas);
     color: var(--color-ink);
@@ -157,8 +178,64 @@
     font-size: 1.875rem;
     line-height: 1.15;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.022em;
     color: var(--color-ink);
+  }
+
+  /*
+   * Liquid Glass. --glass-lens is set by useGlassLens where the browser can
+   * refract; elsewhere it stays empty and the surface is blurred glass.
+   */
+  .glass {
+    --glass-lens: ;
+    background-color: var(--glass-tint);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: var(--glass-lens) blur(7px) saturate(1.7);
+    border: 1px solid var(--glass-edge);
+    box-shadow:
+      inset 0 1px 1px var(--glass-shine),
+      inset 0 -1px 1px rgb(255 255 255 / 0.12),
+      0 0 0 1px var(--glass-rim),
+      0 1px 2px var(--glass-rim),
+      0 14px 36px -14px var(--glass-shade);
+  }
+  .glass-thick {
+    background-color: var(--glass-thick);
+  }
+
+  /* Tinted glass, for the one primary action in the top bar. */
+  .glass-accent {
+    background-color: color-mix(in srgb, var(--color-accent) 88%, transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(1.6);
+    backdrop-filter: blur(12px) saturate(1.6);
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.45),
+      inset 0 0 0 1px rgb(255 255 255 / 0.12),
+      0 10px 24px -12px var(--glass-shade);
+  }
+  .glass-accent:hover {
+    background-color: var(--color-accent-hover);
+  }
+
+  .press {
+    transition: scale 220ms var(--ease-glass), background-color 150ms, color 150ms;
+  }
+  .press:active:not(:disabled) {
+    scale: 0.96;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass {
+      background-color: var(--color-surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: var(--color-line-strong);
+    }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background-color: var(--color-surface);
+    }
   }
 
   /* The running stitch. Set the colour with text-*. */
@@ -180,9 +257,5 @@
   .stitch-scroll {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-strong) transparent;
-  }
-  .stitch-scroll-shell {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-shell-line) transparent;
   }
 }

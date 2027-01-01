@@ -308,7 +308,7 @@ export function ProjectsView({
                 }))}
               />
               <div className="flex items-center gap-2.5">
-                <div className="relative">
+                <div className="relative min-w-0 flex-1 sm:flex-none">
                   <Search className="w-3.5 h-3.5 text-faint absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
@@ -318,14 +318,16 @@ export function ProjectsView({
                     className={`${inputCls} pl-8 py-1.5 text-xs w-44 sm:w-52`}
                   />
                 </div>
-                <SegmentedTabs
-                  value={viewMode}
-                  onChange={setViewMode}
-                  options={[
-                    { value: 'list', label: 'Checklist' },
-                    { value: 'cards', label: 'Cards' },
-                  ]}
-                />
+                <div className="shrink-0">
+                  <SegmentedTabs
+                    value={viewMode}
+                    onChange={setViewMode}
+                    options={[
+                      { value: 'list', label: 'Checklist' },
+                      { value: 'cards', label: 'Cards' },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
 
@@ -594,7 +596,7 @@ export function ProjectsView({
                         )}
                       </div>
 
-                      <div className="mt-5 pt-4 border-t border-dashed border-seam">
+                      <div className="mt-5 pt-4 border-t border-line">
                         <div className="flex items-center justify-between text-xs mb-1.5">
                           <span className="font-medium text-body">Build progress</span>
                           <span className="tabular-nums text-ink">{proj.progress}%</span>
@@ -709,7 +711,7 @@ export function ProjectsView({
           )}
 
           {parsedItems.length > 0 && (
-            <div className="pt-4 border-t border-dashed border-seam space-y-3">
+            <div className="pt-4 border-t border-line space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-ink tabular-nums">
                   {selectedIdx.size} new selected

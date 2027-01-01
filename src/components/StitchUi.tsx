@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Check, X } from 'lucide-react';
+import { Glass, SlidingHighlight } from './Glass';
 
 export function Panel({
   children,
@@ -21,7 +22,7 @@ export function PanelHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-dashed border-seam">
+    <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-line">
       <div className="min-w-0">
         <h2 className="text-base font-semibold text-ink truncate">{title}</h2>
         {meta && <p className="text-xs text-faint mt-0.5 truncate">{meta}</p>}
@@ -80,7 +81,11 @@ export function SegmentedTabs<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-0.5 bg-subtle border border-line rounded-lg overflow-x-auto max-w-full">
+    <div className="relative inline-flex items-center p-[3px] bg-ink/[0.07] rounded-full overflow-x-auto max-w-full [scrollbar-width:none]">
+      <SlidingHighlight
+        watch={value}
+        className="rounded-full bg-surface shadow-[0_1px_4px_rgb(10_17_32/0.2)]"
+      />
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -88,11 +93,10 @@ export function SegmentedTabs<T extends string>({
             key={opt.value}
             type="button"
             aria-pressed={active}
+            data-active={active}
             onClick={() => onChange(opt.value)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              active
-                ? 'bg-surface text-ink border border-line-strong'
-                : 'text-muted hover:text-ink border border-transparent'
+            className={`relative px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${
+              active ? 'text-ink' : 'text-muted hover:text-ink'
             }`}
           >
             {opt.label}
@@ -130,7 +134,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onAction}
-          className="mt-5 px-4 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-lg transition-colors whitespace-nowrap"
+          className="mt-5 px-4 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-full press whitespace-nowrap"
         >
           {actionLabel}
         </button>
@@ -170,8 +174,11 @@ export function SlideDrawer({
       aria-label={title}
     >
       <div className="fixed inset-0 bg-scrim" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg h-full bg-surface border-l border-line flex flex-col animate-drawer">
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-dashed border-seam">
+      <Glass
+        thick
+        className="relative z-10 w-full max-w-lg sm:m-3 max-sm:rounded-none rounded-[28px] flex flex-col overflow-hidden animate-drawer"
+      >
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-line">
           <div className="min-w-0">
             <h2 className="text-xl font-bold text-ink truncate">{title}</h2>
             {subtitle && <p className="text-xs text-faint mt-1">{subtitle}</p>}
@@ -186,7 +193,7 @@ export function SlideDrawer({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto stitch-scroll px-6 py-5">{children}</div>
-      </div>
+      </Glass>
     </div>
   );
 }
@@ -199,10 +206,10 @@ export const inputCls =
   'w-full px-3 py-2 text-sm text-ink bg-surface border border-line-strong rounded-lg focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none transition-colors placeholder:text-faint';
 
 export const btnPrimaryCls =
-  'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-full press whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const btnSecondaryCls =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-body bg-surface border border-line-strong hover:bg-canvas rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-body bg-surface border border-line-strong hover:bg-canvas rounded-full press whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const selectCls =
   'px-2.5 py-1.5 text-xs font-medium text-body bg-surface border border-line-strong hover:border-faint rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';

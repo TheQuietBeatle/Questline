@@ -30,13 +30,19 @@ Named after historic cloth dyes. Components use token names, never raw hex.
 | `warn` | `#825300` | `#F0C265` | Duplicates, due soon |
 | `danger` | `#A3283A` | `#F19AA5` | Deadlines, delete, overdue |
 | `book` | `#7A5C46` | `#C9A88F` | Books |
-| `shell` | `#14213A` | `#0A1120` | Sidebar |
+| `night` | `#14213A` | `#14213A` | Sign-in background |
 
 Text on any background must reach 4.5:1.
 
+## Never
+
+- NEVER use a gradient, glow or background blob. Flat solid colours only.
+- NEVER use purple, violet, indigo or pink.
+- No emoji, stock photos, 3D art, decorative icons or invented metrics.
+
 ## Type
 
-Familjen Grotesk for everything, bundled with the app. Use `tabular-nums` for dates, counts and percentages. Monospace is only for pasted or transcribed notes.
+San Francisco through the system font stack, with Inter bundled as the fallback for non-Apple devices. Use `tabular-nums` for dates, counts and percentages. Monospace is only for pasted or transcribed notes.
 
 - Headline 40 bold, page title 30 bold, panel title 16 semibold
 - Body 14.5, detail 13, smallest 12
@@ -44,9 +50,18 @@ Familjen Grotesk for everything, bundled with the app. Use `tabular-nums` for da
 
 ## Shape and space
 
-- Corners: badge 5, control 7, panel 12
+- Corners: badge 8, field 12, panel 20, glass 22 to 28. Buttons and tabs are capsules.
 - Spacing: 4, 8, 12, 16, 20, 24, 32. Panels pad by 20, sections sit 24 apart.
-- Flat panels with hairline borders. Only the New entry menu has a shadow.
+- Content panels are solid, with hairline borders and no shadow.
+
+## Liquid Glass
+
+- Use `<Glass>` only for things that float: sidebar, top controls, menus, drawers, dialogs, toasts, the sign-in card. Content stays on solid panels.
+- Never put glass inside glass. Use `thick` for forms and long text.
+- Glass needs something flat and colourful behind it. The sidebar has the giant mark; the sign-in card has the route.
+- It takes its tone from what is behind it: light over light, dark over dark.
+- Chromium bends the backdrop at the rim. Safari and Firefox show blurred glass. Reduce Transparency and Increase Contrast turn it solid.
+- Glass never fades in. Menus grow from their button, drawers slide, highlights glide to the active item. Reduce Motion removes all of it.
 
 ## The line
 
