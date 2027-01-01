@@ -3,10 +3,10 @@
   "appId": "1:88228428294:web:07e739289351880fa5a187",
   "apiKey": "AIzaSyAACHqCbTdISJpmtv90YUc-yrLkw7QuI-k",
   "authDomain": "nice-answer-5m2sj.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-32c184d1-23fd-4e1a-80b6-26a3efb09c47",
   "storageBucket": "nice-answer-5m2sj.firebasestorage.app",
   "messagingSenderId": "88228428294",
   "measurementId": "",
   "oAuthClientId": "88228428294-a8m3crokqvi0t8j1nlrnrk54sqji2mo3.apps.googleusercontent.com",
+  "firestoreDatabaseId": "ai-studio-32c184d1-23fd-4e1a-80b6-26a3efb09c47",
   "recaptchaSiteKey": ""
 }

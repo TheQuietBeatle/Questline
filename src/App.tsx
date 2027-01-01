@@ -6,11 +6,27 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
-  signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
-import { auth, googleProvider, testConnection } from './lib/firebase';
+import {
+  auth,
+  clearCalendarAccessToken,
+  connectGoogleCalendar,
+  getCalendarAccessToken,
+  signInWithGoogle,
+  testConnection,
+} from './lib/firebase';
+import {
+  CalendarApiError,
+  createGoogleCalendarEvent,
+  fetchCalendarList,
+  fetchUpcomingGoogleEvents,
+  isGoogleEventInQuestline,
+  type GoogleCalendarListItem,
+  type PushableCalendarItem,
+  type SyncedGoogleEvent,
+} from './lib/googleCalendar';
 import {
   batchAddCertificates,
   batchAddProjects,
@@ -61,6 +77,7 @@ import { CertificatesView } from './components/CertificatesView';
 import { AssignmentsView } from './components/AssignmentsView';
 import { ProjectsView } from './components/ProjectsView';
 import { RollingCalendar } from './components/RollingCalendar';
+import { CalendarSyncDrawer } from './components/CalendarSyncDrawer';
 import { AdvisorView } from './components/AdvisorView';
 import { EntityFormDrawer, type DrawerTarget } from './components/EntityFormDrawer';
 import { OfflineBanner } from './components/DesktopPwaUi';
@@ -95,6 +112,16 @@ function QuestlineApp() {
   const [briefing, setBriefing] = useState<AiBriefingResponse | null>(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [briefingError, setBriefingError] = useState('');
+
+  // Google Calendar sync state (access token is kept strictly in memory via lib/firebase.ts)
+  const [calendarConnected, setCalendarConnected] = useState(false);
+  const [calendarConnecting, setCalendarConnecting] = useState(false);
+  const [calendarSyncing, setCalendarSyncing] = useState(false);
+  const [calendarSyncError, setCalendarSyncError] = useState('');
+  const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
+  const [googleCalendars, setGoogleCalendars] = useState<GoogleCalendarListItem[]>([]);
+  const [selectedCalendarId, setSelectedCalendarId] = useState('primary');
+  const [googleEvents, setGoogleEvents] = useState<SyncedGoogleEvent[]>([]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -150,11 +177,159 @@ function QuestlineApp() {
     };
   }, [authReady, user, showToast]);
 
+  const loadGoogleCalendarData = useCallback(async (token: string, calendarIdOverride?: string) => {
+    setCalendarSyncing(true);
+    setCalendarSyncError('');
+    try {
+      const list = await fetchCalendarList(token);
+      setGoogleCalendars(list);
+      const preferredId =
+        calendarIdOverride && list.some((c) => c.id === calendarIdOverride)
+          ? calendarIdOverride
+          : list.find((c) => c.primary)?.id ?? list[0]?.id ?? 'primary';
+      setSelectedCalendarId(preferredId);
+      const events = await fetchUpcomingGoogleEvents(token, preferredId, 30);
+      setGoogleEvents(events);
+      setCalendarConnected(true);
+    } catch (err) {
+      if (err instanceof CalendarApiError && (err.status === 401 || err.status === 403)) {
+        clearCalendarAccessToken();
+        setCalendarConnected(false);
+        setGoogleEvents([]);
+      }
+      setCalendarSyncError(
+        err instanceof Error ? err.message : 'Unable to sync with Google Calendar.',
+      );
+    } finally {
+      setCalendarSyncing(false);
+    }
+  }, []);
+
+  const handleConnectGoogleCalendar = async () => {
+    setCalendarConnecting(true);
+    setCalendarSyncError('');
+    try {
+      const token = await connectGoogleCalendar();
+      setCalendarConnected(true);
+      await loadGoogleCalendarData(token, selectedCalendarId);
+      showToast('Connected to Google Calendar.');
+    } catch (err) {
+      setCalendarSyncError(
+        err instanceof Error ? err.message : 'Google Calendar connection was cancelled or blocked.',
+      );
+    } finally {
+      setCalendarConnecting(false);
+    }
+  };
+
+  const handleDisconnectGoogleCalendar = () => {
+    clearCalendarAccessToken();
+    setCalendarConnected(false);
+    setGoogleCalendars([]);
+    setGoogleEvents([]);
+    setSelectedCalendarId('primary');
+    setCalendarSyncError('');
+    showToast('Disconnected Google Calendar.');
+  };
+
+  const handleSelectGoogleCalendar = async (nextId: string) => {
+    setSelectedCalendarId(nextId);
+    const token = getCalendarAccessToken();
+    if (!token) return;
+    setCalendarSyncing(true);
+    setCalendarSyncError('');
+    try {
+      const events = await fetchUpcomingGoogleEvents(token, nextId, 30);
+      setGoogleEvents(events);
+    } catch (err) {
+      if (err instanceof CalendarApiError && (err.status === 401 || err.status === 403)) {
+        clearCalendarAccessToken();
+        setCalendarConnected(false);
+        setGoogleEvents([]);
+      }
+      setCalendarSyncError(err instanceof Error ? err.message : 'Unable to load calendar events.');
+    } finally {
+      setCalendarSyncing(false);
+    }
+  };
+
+  const handleRefreshGoogleCalendar = async () => {
+    const token = getCalendarAccessToken();
+    if (!token) {
+      setCalendarConnected(false);
+      setCalendarSyncError('Please reconnect Google Calendar to refresh events.');
+      return;
+    }
+    await loadGoogleCalendarData(token, selectedCalendarId);
+  };
+
+  const handleImportGoogleEvents = async (incoming: SyncedGoogleEvent[]) => {
+    if (!user || incoming.length === 0) return;
+    let added = 0;
+    let skipped = 0;
+    for (const gEv of incoming) {
+      if (isGoogleEventInQuestline(gEv, data.events)) {
+        skipped += 1;
+        continue;
+      }
+      await saveEvent(user.uid, {
+        title: gEv.title,
+        type: 'larp',
+        startDate: gEv.startDate,
+        endDate: gEv.endDate,
+        timeLabel: gEv.timeLabel === 'All day' ? 'All day' : gEv.timeLabel,
+        location: gEv.location,
+        status: 'confirmed',
+        notes: gEv.description.slice(0, 1500),
+      });
+      added += 1;
+    }
+    await refreshAll(user.uid);
+    if (added > 0 && skipped > 0) {
+      showToast(`Imported ${added} event${added === 1 ? '' : 's'} (skipped ${skipped} duplicate${skipped === 1 ? '' : 's'}).`);
+    } else if (added > 0) {
+      showToast(`Imported ${added} event${added === 1 ? '' : 's'} from Google Calendar.`);
+    } else {
+      showToast('Selected events are already in Questline.');
+    }
+  };
+
+  const handlePushToGoogleCalendar = async (items: PushableCalendarItem[]) => {
+    const token = getCalendarAccessToken();
+    if (!token) {
+      setCalendarConnected(false);
+      setCalendarSyncError('Your Google Calendar session expired. Please reconnect.');
+      return;
+    }
+    setCalendarSyncError('');
+    try {
+      let pushed = 0;
+      for (const item of items) {
+        await createGoogleCalendarEvent(token, selectedCalendarId, item);
+        pushed += 1;
+      }
+      await loadGoogleCalendarData(token, selectedCalendarId);
+      showToast(`Added ${pushed} event${pushed === 1 ? '' : 's'} to Google Calendar.`);
+    } catch (err) {
+      if (err instanceof CalendarApiError && (err.status === 401 || err.status === 403)) {
+        clearCalendarAccessToken();
+        setCalendarConnected(false);
+      }
+      setCalendarSyncError(
+        err instanceof Error ? err.message : 'Unable to add events to Google Calendar.',
+      );
+    }
+  };
+
   const handleSignIn = async () => {
     setSigningIn(true);
     setAuthError('');
     try {
-      await signInWithPopup(auth, googleProvider);
+      const { accessToken } = await signInWithGoogle();
+      if (accessToken) {
+        setCalendarConnected(true);
+        void loadGoogleCalendarData(accessToken);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
       setAuthError(msg);
@@ -164,6 +339,12 @@ function QuestlineApp() {
   };
 
   const handleSignOut = async () => {
+    clearCalendarAccessToken();
+    setCalendarConnected(false);
+    setGoogleCalendars([]);
+    setGoogleEvents([]);
+    setSelectedCalendarId('primary');
+    setCalendarSyncError('');
     await signOut(auth);
     setActiveNav('overview');
   };
@@ -488,6 +669,8 @@ function QuestlineApp() {
               onEdit={(ev) => setDrawer({ kind: 'event', record: ev })}
               onDelete={(ev) => requestDelete('events', ev.id, ev.title)}
               onChangeStatus={handleChangeEventStatus}
+              googleConnected={calendarConnected}
+              onOpenSync={() => setSyncDrawerOpen(true)}
             />
           )}
 
@@ -542,6 +725,11 @@ function QuestlineApp() {
               data={data}
               onNavigate={setActiveNav}
               onAddEventOnDate={(d) => openQuickCreate('event', d)}
+              googleEvents={googleEvents}
+              googleConnected={calendarConnected}
+              googleSyncing={calendarSyncing}
+              onOpenSync={() => setSyncDrawerOpen(true)}
+              onImportGoogleEvent={(ev) => handleImportGoogleEvents([ev])}
             />
           )}
 
@@ -573,6 +761,25 @@ function QuestlineApp() {
         onSubmitCertificate={submitCertificate}
         onSubmitAssignment={submitAssignment}
         onSubmitProject={submitProject}
+      />
+
+      <CalendarSyncDrawer
+        open={syncDrawerOpen}
+        onClose={() => setSyncDrawerOpen(false)}
+        data={data}
+        connected={calendarConnected}
+        connecting={calendarConnecting}
+        syncing={calendarSyncing}
+        syncError={calendarSyncError}
+        calendars={googleCalendars}
+        selectedCalendarId={selectedCalendarId}
+        onSelectCalendar={(id) => void handleSelectGoogleCalendar(id)}
+        googleEvents={googleEvents}
+        onConnect={handleConnectGoogleCalendar}
+        onDisconnect={handleDisconnectGoogleCalendar}
+        onRefresh={handleRefreshGoogleCalendar}
+        onImportFromGoogle={handleImportGoogleEvents}
+        onPushToGoogle={handlePushToGoogleCalendar}
       />
 
       {/* Non-blocking confirm delete modal */}

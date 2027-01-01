@@ -1,4 +1,5 @@
 import { BrandLockup } from './Brand';
+import { GoogleMark } from './CalendarSyncDrawer';
 import { Glass } from './Glass';
 
 /** The route from the sign-in art: events above the line, study below. */
@@ -103,9 +104,10 @@ export function SignInScreen({
           type="button"
           onClick={onSignIn}
           disabled={signingIn}
-          className="mt-8 w-full h-13 inline-flex items-center justify-center text-base font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-full press disabled:opacity-60"
+          className="mt-8 w-full h-13 inline-flex items-center justify-center gap-3 text-base font-semibold text-ink bg-surface border border-line-strong hover:bg-raised rounded-full press disabled:opacity-60"
         >
-          {signingIn ? 'Signing in…' : 'Continue with Google'}
+          <GoogleMark className="w-5 h-5" />
+          <span>{signingIn ? 'Signing in…' : 'Sign in with Google'}</span>
         </button>
         <p className="mt-4 text-sm text-body text-center">Only you can see what you save.</p>
       </Glass>

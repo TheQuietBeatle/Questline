@@ -3,7 +3,8 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatRelativeDue, formatShortDate } from '../lib/dates';
 import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../lib/events';
 import type { EventStatus, EventType, ScheduleEvent } from '../types';
-import { btnPrimaryCls, EmptyState, Panel, SegmentedTabs } from './StitchUi';
+import { GoogleMark } from './CalendarSyncDrawer';
+import { btnPrimaryCls, btnSecondaryCls, EmptyState, Panel, SegmentedTabs } from './StitchUi';
 
 const STATUS_NEXT: Record<EventStatus, EventStatus> = {
   planned: 'confirmed',
@@ -18,12 +19,16 @@ export function EventsView({
   onEdit,
   onDelete,
   onChangeStatus,
+  googleConnected = false,
+  onOpenSync,
 }: {
   events: ScheduleEvent[];
   onCreate: () => void;
   onEdit: (ev: ScheduleEvent) => void;
   onDelete: (ev: ScheduleEvent) => void;
   onChangeStatus: (ev: ScheduleEvent, next: EventStatus) => void;
+  googleConnected?: boolean;
+  onOpenSync?: () => void;
 }) {
   const [typeFilter, setTypeFilter] = useState<'all' | EventType>('all');
 
@@ -53,6 +58,12 @@ export function EventsView({
               { value: 'prep', label: 'Prep' },
             ]}
           />
+          {onOpenSync && (
+            <button type="button" onClick={onOpenSync} className={btnSecondaryCls}>
+              <GoogleMark className="w-3.5 h-3.5" />
+              <span>{googleConnected ? 'Google Calendar' : 'Sync Google Calendar'}</span>
+            </button>
+          )}
           <button type="button" onClick={onCreate} className={btnPrimaryCls}>
             <Plus className="w-3.5 h-3.5" />
             <span>Add event</span>

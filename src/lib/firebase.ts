@@ -1,13 +1,65 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  reauthenticateWithPopup,
+  signInWithPopup,
+  type User,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+
+export const CALENDAR_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+] as const;
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+for (const scope of CALENDAR_SCOPES) {
+  googleProvider.addScope(scope);
+}
+
+// Keep Google Workspace access token strictly in memory (never localStorage/sessionStorage).
+let cachedCalendarToken: string | null = null;
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    cachedCalendarToken = null;
+  }
+});
+
+export function getCalendarAccessToken(): string | null {
+  return cachedCalendarToken;
+}
+
+export function clearCalendarAccessToken(): void {
+  cachedCalendarToken = null;
+}
+
+export async function signInWithGoogle(): Promise<{ user: User; accessToken: string | null }> {
+  const result = await signInWithPopup(auth, googleProvider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  cachedCalendarToken = credential?.accessToken ?? null;
+  return { user: result.user, accessToken: cachedCalendarToken };
+}
+
+export async function connectGoogleCalendar(): Promise<string> {
+  const current = auth.currentUser;
+  const result = current
+    ? await reauthenticateWithPopup(current, googleProvider)
+    : await signInWithPopup(auth, googleProvider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  if (!credential?.accessToken) {
+    throw new Error('Could not obtain Google Calendar access. Please allow pop-ups and try again.');
+  }
+  cachedCalendarToken = credential.accessToken;
+  return cachedCalendarToken;
+}
 
 export enum OperationType {
   CREATE = 'create',

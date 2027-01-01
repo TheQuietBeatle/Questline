@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Plus, RefreshCw } from 'lucide-react';
 import {
   buildNext30Days,
   formatRelativeDue,
@@ -8,10 +8,12 @@ import {
   parseDateStr,
 } from '../lib/dates';
 import { EVENT_TYPE_LABELS } from '../lib/events';
+import { isGoogleEventInQuestline, type SyncedGoogleEvent } from '../lib/googleCalendar';
 import type { NavSection, WorkspaceData } from '../types';
+import { GoogleMark } from './CalendarSyncDrawer';
 import { btnSecondaryCls, Panel, PanelHeader, SegmentedTabs } from './StitchUi';
 
-export type CalendarItemKind = 'event' | 'assignment' | 'certificate' | 'book';
+export type CalendarItemKind = 'event' | 'assignment' | 'certificate' | 'book' | 'google';
 
 export interface CalendarEntry {
   id: string;
@@ -22,9 +24,13 @@ export interface CalendarEntry {
   endDateStr?: string;
   done: boolean;
   targetNav: NavSection;
+  googleEvent?: SyncedGoogleEvent;
 }
 
-export function buildCalendarEntries(data: WorkspaceData): CalendarEntry[] {
+export function buildCalendarEntries(
+  data: WorkspaceData,
+  googleEvents: SyncedGoogleEvent[] = [],
+): CalendarEntry[] {
   const entries: CalendarEntry[] = [];
 
   for (const ev of data.events) {
@@ -78,6 +84,21 @@ export function buildCalendarEntries(data: WorkspaceData): CalendarEntry[] {
     });
   }
 
+  for (const gEv of googleEvents) {
+    if (isGoogleEventInQuestline(gEv, data.events)) continue;
+    entries.push({
+      id: `gcal_${gEv.id}`,
+      kind: 'google',
+      title: gEv.title,
+      subtitle: ['Google Calendar', gEv.timeLabel, gEv.location].filter(Boolean).join(', '),
+      dateStr: gEv.startDate,
+      endDateStr: gEv.endDate,
+      done: false,
+      targetNav: 'events',
+      googleEvent: gEv,
+    });
+  }
+
   return entries;
 }
 
@@ -113,6 +134,13 @@ export const KIND_META: Record<
     chip: 'bg-book-soft text-book',
     edge: 'border-book',
   },
+  google: {
+    label: 'Google',
+    dot: 'bg-warn-fill',
+    text: 'text-warn',
+    chip: 'bg-warn-soft text-warn',
+    edge: 'border-warn-fill',
+  },
 };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -121,13 +149,26 @@ export function RollingCalendar({
   data,
   onNavigate,
   onAddEventOnDate,
+  googleEvents = [],
+  googleConnected = false,
+  googleSyncing = false,
+  onOpenSync,
+  onImportGoogleEvent,
 }: {
   data: WorkspaceData;
   onNavigate: (section: NavSection) => void;
   onAddEventOnDate?: (dateStr: string) => void;
+  googleEvents?: SyncedGoogleEvent[];
+  googleConnected?: boolean;
+  googleSyncing?: boolean;
+  onOpenSync?: () => void;
+  onImportGoogleEvent?: (ev: SyncedGoogleEvent) => Promise<void>;
 }) {
   const days = useMemo(() => buildNext30Days(), []);
-  const allEntries = useMemo(() => buildCalendarEntries(data), [data]);
+  const allEntries = useMemo(
+    () => buildCalendarEntries(data, googleEvents),
+    [data, googleEvents],
+  );
   const [filter, setFilter] = useState<'all' | CalendarItemKind>('all');
   const [selectedDate, setSelectedDate] = useState(days[0]?.dateStr ?? '');
 
@@ -170,17 +211,30 @@ export function RollingCalendar({
             {formatShortDate(days[0].dateStr)} to {formatShortDate(days[29].dateStr)}.
           </p>
         </div>
-        <SegmentedTabs
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'all', label: 'All items' },
-            { value: 'event', label: 'Events' },
-            { value: 'assignment', label: 'Deadlines' },
-            { value: 'certificate', label: 'Certificates' },
-            { value: 'book', label: 'Books' },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedTabs
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'All items' },
+              { value: 'event', label: 'Events' },
+              { value: 'assignment', label: 'Deadlines' },
+              { value: 'certificate', label: 'Certificates' },
+              { value: 'book', label: 'Books' },
+              ...(googleConnected ? [{ value: 'google' as const, label: 'Google' }] : []),
+            ]}
+          />
+          {onOpenSync && (
+            <button type="button" onClick={onOpenSync} className={btnSecondaryCls}>
+              {googleSyncing ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent" />
+              ) : (
+                <GoogleMark className="w-3.5 h-3.5" />
+              )}
+              <span>{googleConnected ? 'Google Calendar' : 'Sync Google Calendar'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
@@ -304,14 +358,41 @@ export function RollingCalendar({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onNavigate(item.targetNav)}
+                      onClick={() => {
+                        if (item.googleEvent?.htmlLink) return;
+                        onNavigate(item.targetNav);
+                      }}
                       className={`mt-0.5 text-left text-base leading-snug font-semibold hover:text-accent hover:underline underline-offset-2 ${
                         item.done ? 'line-through text-faint' : 'text-ink'
-                      }`}
+                      } ${item.googleEvent ? 'cursor-default hover:text-ink hover:no-underline' : ''}`}
                     >
                       {item.title}
                     </button>
                     <p className="text-xs text-muted mt-0.5">{item.subtitle}</p>
+                    {item.googleEvent && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-2xs font-medium">
+                        {onImportGoogleEvent && (
+                          <button
+                            type="button"
+                            onClick={() => void onImportGoogleEvent(item.googleEvent!)}
+                            className="text-accent hover:underline underline-offset-2"
+                          >
+                            Import to Events
+                          </button>
+                        )}
+                        {item.googleEvent.htmlLink && (
+                          <a
+                            href={item.googleEvent.htmlLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-muted hover:text-ink"
+                          >
+                            <span>Open in Google</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
