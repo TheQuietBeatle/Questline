@@ -13,7 +13,12 @@ interface ProviderRule {
 // company names take precedence (e.g. "EY Microsoft AI Skills Passport" -> EY).
 const PROVIDER_RULES: ProviderRule[] = [
   { id: 'nvidia', label: 'NVIDIA', domain: 'nvidia.com', match: /\bnvidia\b/i },
-  { id: 'anthropic', label: 'Anthropic', domain: 'anthropic.com', match: /\b(anthropic|claude)\b/i },
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    domain: 'anthropic.com',
+    match: /\b(anthropic|claude)\b/i,
+  },
   { id: 'openai', label: 'OpenAI', domain: 'openai.com', match: /\bopenai\b/i },
   { id: 'ey', label: 'EY', domain: 'ey.com', match: /\b(ey|ernst\s*(?:&|and)?\s*young)\b/i },
   { id: 'deloitte', label: 'Deloitte', domain: 'deloitte.com', match: /\bdeloitte\b/i },
@@ -23,30 +28,66 @@ const PROVIDER_RULES: ProviderRule[] = [
   { id: 'mckinsey', label: 'McKinsey', domain: 'mckinsey.com', match: /\bmckinsey\b/i },
   { id: 'bcg', label: 'BCG', domain: 'bcg.com', match: /\b(bcg|boston consulting)\b/i },
   { id: 'bain', label: 'Bain', domain: 'bain.com', match: /\bbain\b/i },
-  { id: 'aws', label: 'AWS', domain: 'aws.amazon.com', match: /\b(aws|amazon web services|amazon)\b/i },
+  {
+    id: 'aws',
+    label: 'AWS',
+    domain: 'aws.amazon.com',
+    match: /\b(aws|amazon web services|amazon)\b/i,
+  },
   {
     id: 'microsoft',
     label: 'Microsoft',
     domain: 'microsoft.com',
     match: /\b(microsoft|azure|pl-300|sc-900|az-900|ai-900|dp-900|power\s*bi|entra)\b/i,
   },
-  { id: 'google', label: 'Google Cloud', domain: 'cloud.google.com', match: /\b(google cloud|gcp|skills\.google)\b/i },
+  {
+    id: 'google',
+    label: 'Google Cloud',
+    domain: 'cloud.google.com',
+    match: /\b(google cloud|gcp|skills\.google)\b/i,
+  },
   { id: 'google_main', label: 'Google', domain: 'google.com', match: /\bgoogle\b/i },
-  { id: 'redcross', label: 'Red Cross', domain: 'redcross.org', match: /\bred\s*cross\b/i, preferVector: true },
+  {
+    id: 'redcross',
+    label: 'Red Cross',
+    domain: 'redcross.org',
+    match: /\bred\s*cross\b/i,
+    preferVector: true,
+  },
   { id: 'ibm', label: 'IBM', domain: 'ibm.com', match: /\bibm\b/i },
   { id: 'cisco', label: 'Cisco', domain: 'cisco.com', match: /\bcisco\b/i, preferVector: true },
   { id: 'meta', label: 'Meta', domain: 'meta.com', match: /\bmeta\b/i },
   { id: 'comptia', label: 'CompTIA', domain: 'comptia.org', match: /\bcomptia\b/i },
   { id: 'isc2', label: 'ISC2', domain: 'isc2.org', match: /\b(isc2|isc²|cissp)\b/i },
-  { id: 'linux', label: 'Linux Foundation', domain: 'linuxfoundation.org', match: /\b(linux foundation|lfcs|cka|ckad|cks)\b/i },
+  {
+    id: 'linux',
+    label: 'Linux Foundation',
+    domain: 'linuxfoundation.org',
+    match: /\b(linux foundation|lfcs|cka|ckad|cks)\b/i,
+  },
   { id: 'cncf', label: 'CNCF', domain: 'cncf.io', match: /\b(cncf|kubernetes)\b/i },
   { id: 'docker', label: 'Docker', domain: 'docker.com', match: /\bdocker\b/i },
   { id: 'github', label: 'GitHub', domain: 'github.com', match: /\bgithub\b/i },
   { id: 'gitlab', label: 'GitLab', domain: 'gitlab.com', match: /\bgitlab\b/i },
-  { id: 'huggingface', label: 'Hugging Face', domain: 'huggingface.co', match: /\bhugging\s*face\b/i },
-  { id: 'deeplearning', label: 'DeepLearning.AI', domain: 'deeplearning.ai', match: /\bdeeplearning\.?ai\b/i },
+  {
+    id: 'huggingface',
+    label: 'Hugging Face',
+    domain: 'huggingface.co',
+    match: /\bhugging\s*face\b/i,
+  },
+  {
+    id: 'deeplearning',
+    label: 'DeepLearning.AI',
+    domain: 'deeplearning.ai',
+    match: /\bdeeplearning\.?ai\b/i,
+  },
   { id: 'kaggle', label: 'Kaggle', domain: 'kaggle.com', match: /\bkaggle\b/i },
-  { id: 'hashicorp', label: 'HashiCorp', domain: 'hashicorp.com', match: /\b(hashicorp|terraform)\b/i },
+  {
+    id: 'hashicorp',
+    label: 'HashiCorp',
+    domain: 'hashicorp.com',
+    match: /\b(hashicorp|terraform)\b/i,
+  },
   { id: 'databricks', label: 'Databricks', domain: 'databricks.com', match: /\bdatabricks\b/i },
   { id: 'snowflake', label: 'Snowflake', domain: 'snowflake.com', match: /\bsnowflake\b/i },
   { id: 'tableau', label: 'Tableau', domain: 'tableau.com', match: /\btableau\b/i },
@@ -54,7 +95,12 @@ const PROVIDER_RULES: ProviderRule[] = [
   { id: 'salesforce', label: 'Salesforce', domain: 'salesforce.com', match: /\bsalesforce\b/i },
   { id: 'splunk', label: 'Splunk', domain: 'splunk.com', match: /\bsplunk\b/i },
   { id: 'fortinet', label: 'Fortinet', domain: 'fortinet.com', match: /\bfortinet\b/i },
-  { id: 'paloalto', label: 'Palo Alto Networks', domain: 'paloaltonetworks.com', match: /\bpalo\s*alto\b/i },
+  {
+    id: 'paloalto',
+    label: 'Palo Alto Networks',
+    domain: 'paloaltonetworks.com',
+    match: /\bpalo\s*alto\b/i,
+  },
   { id: 'crowdstrike', label: 'CrowdStrike', domain: 'crowdstrike.com', match: /\bcrowdstrike\b/i },
   { id: 'hubspot', label: 'HubSpot', domain: 'hubspot.com', match: /\bhubspot\b/i },
   { id: 'adobe', label: 'Adobe', domain: 'adobe.com', match: /\badobe\b/i },
@@ -72,7 +118,12 @@ const PROVIDER_RULES: ProviderRule[] = [
   { id: 'edx', label: 'edX', domain: 'edx.org', match: /\bedx\b/i },
   { id: 'datacamp', label: 'DataCamp', domain: 'datacamp.com', match: /\bdatacamp\b/i },
   { id: 'pluralsight', label: 'Pluralsight', domain: 'pluralsight.com', match: /\bpluralsight\b/i },
-  { id: 'freecodecamp', label: 'freeCodeCamp', domain: 'freecodecamp.org', match: /\bfreecodecamp\b/i },
+  {
+    id: 'freecodecamp',
+    label: 'freeCodeCamp',
+    domain: 'freecodecamp.org',
+    match: /\bfreecodecamp\b/i,
+  },
   { id: 'codecademy', label: 'Codecademy', domain: 'codecademy.com', match: /\bcodecademy\b/i },
   { id: 'linkedin', label: 'LinkedIn', domain: 'linkedin.com', match: /\blinkedin\b/i },
   { id: 'forage', label: 'Forage', domain: 'theforage.com', match: /\bforage\b/i },
@@ -154,10 +205,7 @@ function resolveProvider(
 }
 
 function getInitials(label: string): string {
-  const words = label
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = label.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'C';
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
@@ -201,9 +249,7 @@ function VectorFallback({ id, label, size }: { id: string; label: string; size: 
   }
 
   return (
-    <span className="text-[11px] font-semibold font-mono text-[#374151]">
-      {getInitials(label)}
-    </span>
+    <span className="text-2xs font-semibold tabular-nums text-[#374151]">{getInitials(label)}</span>
   );
 }
 
@@ -233,7 +279,7 @@ export function ProviderLogo({
     <div
       className={`${box} ${
         resolved.bg || 'bg-white'
-      } border border-[#E2E6EC] flex items-center justify-center shrink-0 overflow-hidden`}
+      } border border-line flex items-center justify-center shrink-0 overflow-hidden`}
       title={resolved.label}
       aria-label={`${resolved.label} logo`}
     >

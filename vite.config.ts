@@ -18,8 +18,8 @@ export default defineConfig(() => {
           name: 'Questline — LARP & Life Tracker',
           short_name: 'Questline',
           description: 'Lightweight desktop tracker for LARP character sheets, inventory, events, books, certificates, deadlines, and 30-day schedule.',
-          theme_color: '#1D4ED8',
-          background_color: '#F5F6F8',
+          theme_color: '#14213A',
+          background_color: '#EEF0EF',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -48,26 +48,6 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,

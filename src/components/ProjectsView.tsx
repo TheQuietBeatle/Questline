@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Check,
-  Code2,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Search,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Check, Code2, ExternalLink, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { parseProjectsFromText } from '../lib/aiClient';
 import {
   filterUniqueBatch,
@@ -17,19 +8,17 @@ import {
   planProjectDedupe,
 } from '../lib/dedupe';
 import { compareProjects, type ProjectSortOption } from '../lib/filters';
-import type {
-  ParsedProjectItem,
-  ProjectDifficulty,
-  ProjectIdea,
-  ProjectStatus,
-} from '../types';
+import type { ParsedProjectItem, ProjectDifficulty, ProjectIdea, ProjectStatus } from '../types';
 import { ImageTranscribePicker } from './ImageTranscribePicker';
 import {
+  Badge,
   btnPrimaryCls,
+  CheckBox,
   btnSecondaryCls,
   EmptyState,
   inputCls,
   Panel,
+  selectCls,
   ProgressBar,
   SegmentedTabs,
   SlideDrawer,
@@ -143,7 +132,8 @@ export function ProjectsView({
         if (linkFilter === 'has_link' && !hasLink) return false;
         if (linkFilter === 'no_link' && hasLink) return false;
         if (q) {
-          const hay = `${p.title} ${p.category} ${p.stack} ${p.difficulty} ${p.notes}`.toLowerCase();
+          const hay =
+            `${p.title} ${p.category} ${p.stack} ${p.difficulty} ${p.notes}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -151,10 +141,7 @@ export function ProjectsView({
       .sort((a, b) => compareProjects(a, b, sortBy));
   }, [projects, statusFilter, categoryFilter, difficultyFilter, linkFilter, sortBy, searchQuery]);
 
-  const builtCount = useMemo(
-    () => projects.filter((p) => p.status === 'built').length,
-    [projects],
-  );
+  const builtCount = useMemo(() => projects.filter((p) => p.status === 'built').length, [projects]);
 
   const buildingCount = useMemo(
     () => projects.filter((p) => p.status === 'building').length,
@@ -234,11 +221,9 @@ export function ProjectsView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#111827] tracking-[-0.02em]">
-            Projects to Build
-          </h1>
-          <p className="text-sm text-[#525B6B] mt-1 tabular-nums">
-            {builtCount} / {projects.length} built · {buildingCount} in progress
+          <h1 className="page-title">Projects</h1>
+          <p className="text-sm text-muted mt-1 tabular-nums">
+            {builtCount} of {projects.length} built, {buildingCount} in progress
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -250,7 +235,7 @@ export function ProjectsView({
             }}
             className={btnSecondaryCls}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8]" />
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
             <span>Import text / file</span>
           </button>
           <button type="button" onClick={onCreate} className={btnPrimaryCls}>
@@ -261,9 +246,9 @@ export function ProjectsView({
       </div>
 
       {dedupePlan.duplicateIds.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+        <div className="bg-warn-soft border border-warn-line rounded-xl p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-amber-900">
+            <div className="text-xs text-warn">
               <span className="font-semibold">
                 {dedupePlan.duplicateIds.length} duplicate project
                 {dedupePlan.duplicateIds.length === 1 ? '' : 's'} found.
@@ -274,7 +259,7 @@ export function ProjectsView({
               <button
                 type="button"
                 onClick={() => setDedupeOpen((v) => !v)}
-                className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg"
+                className="px-3 py-1.5 text-xs font-medium text-warn bg-surface border border-warn-line hover:bg-warn-soft rounded-lg"
               >
                 {dedupeOpen ? 'Hide details' : 'Review'}
               </button>
@@ -282,7 +267,7 @@ export function ProjectsView({
                 type="button"
                 onClick={handleConfirmDedupe}
                 disabled={deduping}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-60 rounded-lg"
+                className="px-3 py-1.5 text-xs font-medium text-on-accent bg-warn hover:bg-warn-fill disabled:opacity-60 rounded-lg"
               >
                 {deduping
                   ? 'Removing...'
@@ -291,7 +276,7 @@ export function ProjectsView({
             </div>
           </div>
           {dedupeOpen && (
-            <div className="pt-2.5 border-t border-dashed border-amber-300 space-y-1.5 text-xs text-amber-900">
+            <div className="pt-2.5 border-t border-dashed border-warn-line space-y-1.5 text-xs text-warn">
               {dedupePlan.duplicateGroups.map((group) => (
                 <div key={group.keep.id}>
                   Keeping <span className="font-semibold">{group.keep.title}</span> — removing{' '}
@@ -324,7 +309,7 @@ export function ProjectsView({
               />
               <div className="flex items-center gap-2.5">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-faint absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={searchQuery}
@@ -350,7 +335,7 @@ export function ProjectsView({
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   aria-label="Filter by category"
-                  className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                  className={selectCls}
                 >
                   <option value="all">All categories</option>
                   {categoryOptions.map((cat) => (
@@ -365,7 +350,7 @@ export function ProjectsView({
                 value={difficultyFilter}
                 onChange={(e) => setDifficultyFilter(e.target.value as 'all' | ProjectDifficulty)}
                 aria-label="Filter by difficulty"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="all">All difficulties</option>
                 <option value="beginner">Beginner</option>
@@ -377,7 +362,7 @@ export function ProjectsView({
                 value={linkFilter}
                 onChange={(e) => setLinkFilter(e.target.value as 'all' | 'has_link' | 'no_link')}
                 aria-label="Filter by link"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="all">All links</option>
                 <option value="has_link">Has link</option>
@@ -388,7 +373,7 @@ export function ProjectsView({
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ProjectSortOption)}
                 aria-label="Sort projects"
-                className="px-2.5 py-1.5 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
+                className={selectCls}
               >
                 <option value="default">Sort: Default</option>
                 <option value="title_asc">Sort: Title (A–Z)</option>
@@ -403,13 +388,13 @@ export function ProjectsView({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="px-2.5 py-1.5 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                  className="px-2.5 py-1.5 text-xs font-medium text-accent hover:text-accent-hover"
                 >
                   Clear filters
                 </button>
               )}
 
-              <span className="ml-auto text-xs text-[#6B7280] font-mono tabular-nums">
+              <span className="ml-auto text-xs text-faint tabular-nums">
                 {filtered.length} / {projects.length}
               </span>
             </div>
@@ -417,9 +402,9 @@ export function ProjectsView({
 
           {viewMode === 'list' ? (
             <Panel className="overflow-hidden">
-              <div className="divide-y divide-[#F0F2F5]">
+              <div className="divide-y divide-subtle">
                 {filtered.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#6B7280]">
+                  <div className="p-8 text-center text-xs text-faint">
                     No projects match your filters.
                   </div>
                 ) : (
@@ -429,29 +414,20 @@ export function ProjectsView({
                     return (
                       <div
                         key={proj.id}
-                        className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFBFC] transition-colors"
+                        className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-raised transition-colors"
                       >
                         <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => onToggleBuilt(proj)}
-                            aria-label={
-                              checked
-                                ? `Mark ${proj.title} not built`
-                                : `Check off ${proj.title} as built`
+                          <CheckBox
+                            checked={checked}
+                            onToggle={() => onToggleBuilt(proj)}
+                            label={
+                              checked ? `Mark ${proj.title} not built` : `Mark ${proj.title} built`
                             }
-                            title={checked ? 'Mark incomplete' : 'Check off as built'}
-                            className={`mt-1.5 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                              checked
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-white border-[#CBD2DC] hover:border-[#1D4ED8]'
-                            }`}
-                          >
-                            {checked && <Check className="w-3.5 h-3.5" />}
-                          </button>
+                            className="mt-1.5"
+                          />
 
                           <div
-                            className="w-8 h-8 rounded-lg bg-[#F3F4F6] border border-[#E2E6EC] flex items-center justify-center shrink-0 mt-0.5 text-[#374151]"
+                            className="w-8 h-8 rounded-lg bg-subtle border border-line flex items-center justify-center shrink-0 mt-0.5 text-body"
                             aria-hidden="true"
                           >
                             <Code2 className="w-4 h-4" />
@@ -459,52 +435,60 @@ export function ProjectsView({
 
                           <div className="min-w-0 flex-1">
                             <div
-                              className={`text-[14px] font-semibold ${
-                                checked ? 'line-through text-[#9CA3AF]' : 'text-[#111827]'
+                              className={`text-[15px] font-semibold ${
+                                checked ? 'line-through text-faint' : 'text-ink'
                               }`}
                             >
                               {proj.title}
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6B7280]">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-faint">
                               {proj.category && <span>{proj.category}</span>}
-                              {proj.category && <span aria-hidden="true">·</span>}
                               <span
                                 className={
                                   proj.difficulty === 'advanced'
-                                    ? 'text-rose-700'
+                                    ? 'text-danger'
                                     : proj.difficulty === 'intermediate'
-                                      ? 'text-amber-700'
-                                      : 'text-emerald-700'
+                                      ? 'text-warn'
+                                      : 'text-done'
                                 }
                               >
                                 {DIFFICULTY_LABELS[proj.difficulty]}
                               </span>
                               {proj.stack && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono text-[11px]">{proj.stack}</span>
-                                </>
+                                <span className="tabular-nums text-2xs">{proj.stack}</span>
                               )}
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">
-                                {checked ? 'Built' : `${proj.progress}%`}
-                              </span>
                             </div>
                             {proj.notes && (
-                              <p className="mt-1 text-xs text-[#525B6B] line-clamp-2">
-                                {proj.notes}
-                              </p>
+                              <p className="mt-1 text-xs text-muted line-clamp-2">{proj.notes}</p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0 pl-8 sm:pl-0">
+                        <div className="pl-9 sm:pl-0 w-full sm:w-36 shrink-0">
+                          {checked ? (
+                            <Badge tone="done">Built</Badge>
+                          ) : proj.status === 'idea' ? (
+                            <Badge>Idea</Badge>
+                          ) : (
+                            <>
+                              <div className="flex items-baseline justify-between text-2xs text-muted mb-1">
+                                <span>{STATUS_LABELS[proj.status]}</span>
+                                <span className="tabular-nums font-semibold text-ink">
+                                  {proj.progress}%
+                                </span>
+                              </div>
+                              <ProgressBar value={proj.progress} label={`${proj.title} progress`} />
+                            </>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0 pl-9 sm:pl-0 sm:w-[212px] sm:justify-end">
                           {href && (
                             <a
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-lg transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent bg-accent-soft hover:bg-accent-soft border border-accent-line rounded-lg transition-colors whitespace-nowrap"
                             >
                               <span>Open link</span>
                               <ExternalLink className="w-3 h-3" />
@@ -515,7 +499,7 @@ export function ProjectsView({
                               type="button"
                               onClick={() => onBumpProgress(proj, 25)}
                               title="Advance build progress by 25%"
-                              className="px-2.5 py-1.5 text-[11px] font-mono text-[#374151] bg-white border border-[#D8DEE6] hover:bg-[#F5F6F8] rounded-lg whitespace-nowrap"
+                              className="px-2.5 py-1.5 text-2xs tabular-nums text-body bg-surface border border-line-strong hover:bg-canvas rounded-lg whitespace-nowrap"
                             >
                               +25%
                             </button>
@@ -524,7 +508,7 @@ export function ProjectsView({
                             type="button"
                             onClick={() => onEdit(proj)}
                             aria-label={`Edit ${proj.title}`}
-                            className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F0F2F5] rounded-md"
+                            className="p-1.5 text-faint hover:text-ink hover:bg-subtle rounded-md"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -532,7 +516,7 @@ export function ProjectsView({
                             type="button"
                             onClick={() => onDelete(proj)}
                             aria-label={`Delete ${proj.title}`}
-                            className="p-1.5 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-md"
+                            className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -546,7 +530,7 @@ export function ProjectsView({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filtered.length === 0 ? (
-                <Panel className="md:col-span-2 p-8 text-center text-xs text-[#6B7280]">
+                <Panel className="md:col-span-2 p-8 text-center text-xs text-faint">
                   No projects match this filter.
                 </Panel>
               ) : (
@@ -558,34 +542,31 @@ export function ProjectsView({
                       <div>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => onToggleBuilt(proj)}
-                              aria-label={checked ? `Uncheck ${proj.title}` : `Check ${proj.title}`}
-                              className={`mt-1 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                            <CheckBox
+                              checked={checked}
+                              onToggle={() => onToggleBuilt(proj)}
+                              label={
                                 checked
-                                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-white border-[#CBD2DC] hover:border-[#1D4ED8]'
-                              }`}
-                            >
-                              {checked && <Check className="w-3.5 h-3.5" />}
-                            </button>
+                                  ? `Mark ${proj.title} not built`
+                                  : `Mark ${proj.title} built`
+                              }
+                              className="mt-1"
+                            />
                             <div className="min-w-0">
-                              <div className="text-xs text-[#6B7280]">
-                                {proj.category || 'Project'} · {DIFFICULTY_LABELS[proj.difficulty]} ·{' '}
-                                {STATUS_LABELS[proj.status]}
+                              <div className="text-xs text-faint">
+                                {proj.category || 'Project'},{' '}
+                                {DIFFICULTY_LABELS[proj.difficulty].toLowerCase()},{' '}
+                                {STATUS_LABELS[proj.status].toLowerCase()}
                               </div>
                               <h3
                                 className={`text-base font-semibold mt-1 ${
-                                  checked ? 'line-through text-[#9CA3AF]' : 'text-[#111827]'
+                                  checked ? 'line-through text-faint' : 'text-ink'
                                 }`}
                               >
                                 {proj.title}
                               </h3>
                               {proj.stack && (
-                                <p className="mt-1 text-xs font-mono text-[#525B6B]">
-                                  {proj.stack}
-                                </p>
+                                <p className="mt-1 text-xs tabular-nums text-muted">{proj.stack}</p>
                               )}
                             </div>
                           </div>
@@ -594,7 +575,7 @@ export function ProjectsView({
                               type="button"
                               onClick={() => onEdit(proj)}
                               aria-label={`Edit ${proj.title}`}
-                              className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F0F2F5] rounded-md"
+                              className="p-1.5 text-faint hover:text-ink hover:bg-subtle rounded-md"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -602,37 +583,30 @@ export function ProjectsView({
                               type="button"
                               onClick={() => onDelete(proj)}
                               aria-label={`Delete ${proj.title}`}
-                              className="p-1.5 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-md"
+                              className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
                         {proj.notes && (
-                          <p className="mt-3 text-xs text-[#525B6B] leading-relaxed">
-                            {proj.notes}
-                          </p>
+                          <p className="mt-3 text-xs text-muted leading-relaxed">{proj.notes}</p>
                         )}
                       </div>
 
-                      <div className="mt-5 pt-4 border-t border-dashed border-[#D6DCE5]">
+                      <div className="mt-5 pt-4 border-t border-dashed border-seam">
                         <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="font-medium text-[#374151]">Build progress</span>
-                          <span className="font-mono tabular-nums text-[#111827]">
-                            {proj.progress}%
-                          </span>
+                          <span className="font-medium text-body">Build progress</span>
+                          <span className="tabular-nums text-ink">{proj.progress}%</span>
                         </div>
-                        <ProgressBar
-                          value={proj.progress}
-                          tone={checked ? 'emerald' : 'accent'}
-                        />
+                        <ProgressBar value={proj.progress} tone={checked ? 'emerald' : 'accent'} />
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                           <div>
                             {!checked && (
                               <button
                                 type="button"
                                 onClick={() => onBumpProgress(proj, 25)}
-                                className="px-2.5 py-1 text-xs font-mono border border-[#D8DEE6] rounded-md hover:bg-[#F5F6F8] text-[#1F2937]"
+                                className="px-2.5 py-1 text-xs tabular-nums border border-line-strong rounded-md hover:bg-canvas text-body"
                               >
                                 +25%
                               </button>
@@ -643,7 +617,7 @@ export function ProjectsView({
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover"
                             >
                               <span>Open link</span>
                               <ExternalLink className="w-3 h-3" />
@@ -692,15 +666,18 @@ export function ProjectsView({
                   setParseError('');
                 }}
               />
-              <p className="text-[11px] text-[#6B7280]">
-                Only the extracted text is kept — uploaded images and PDFs are discarded immediately and never saved.
+              <p className="text-2xs text-faint">
+                Only the extracted text is kept — uploaded images and PDFs are discarded immediately
+                and never saved.
               </p>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-[#374151] mb-1.5">
-              {rawText.trim() ? 'Text ready to extract (editable)' : 'Paste your project list or notes'}
+            <label className="block text-xs font-medium text-body mb-1.5">
+              {rawText.trim()
+                ? 'Text ready to extract (editable)'
+                : 'Paste your project list or notes'}
             </label>
             <textarea
               value={rawText}
@@ -711,7 +688,7 @@ export function ProjectsView({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-[#6B7280]">
+            <span className="text-2xs text-faint">
               Only keeps real https:// links found in your text.
             </span>
             <button
@@ -726,19 +703,20 @@ export function ProjectsView({
           </div>
 
           {parseError && (
-            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+            <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-lg px-3 py-2">
               {parseError}
             </p>
           )}
 
           {parsedItems.length > 0 && (
-            <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
+            <div className="pt-4 border-t border-dashed border-seam space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-[#111827] tabular-nums">
+                <div className="text-xs font-semibold text-ink tabular-nums">
                   {selectedIdx.size} new selected
                   {existingDuplicateCount > 0 && (
-                    <span className="font-normal text-[#6B7280]">
-                      {' '}· {existingDuplicateCount} already in list
+                    <span className="font-normal text-faint">
+                      {', '}
+                      {existingDuplicateCount} already in list
                     </span>
                   )}
                 </div>
@@ -755,7 +733,7 @@ export function ProjectsView({
                       return next;
                     });
                   }}
-                  className="text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                  className="text-xs font-medium text-accent hover:text-accent-hover"
                 >
                   {selectedIdx.size === parsedItems.length - existingDuplicateCount &&
                   selectedIdx.size > 0
@@ -764,7 +742,7 @@ export function ProjectsView({
                 </button>
               </div>
 
-              <div className="border border-[#E2E6EC] rounded-xl divide-y divide-[#F0F2F5] max-h-[380px] overflow-y-auto stitch-scroll">
+              <div className="border border-line rounded-xl divide-y divide-subtle max-h-[380px] overflow-y-auto stitch-scroll">
                 {parsedItems.map((item, idx) => {
                   const isDup = duplicateMatchFlags[idx];
                   const isSelected = !isDup && selectedIdx.has(idx);
@@ -773,7 +751,7 @@ export function ProjectsView({
                     <div
                       key={`${item.title}_${idx}`}
                       className={`p-3.5 flex items-start gap-3 ${
-                        isDup ? 'bg-[#FAFBFC] opacity-70' : 'hover:bg-[#FAFBFC]'
+                        isDup ? 'bg-raised opacity-70' : 'hover:bg-raised'
                       }`}
                     >
                       <button
@@ -783,20 +761,20 @@ export function ProjectsView({
                         aria-label={isDup ? `${item.title} already exists` : `Select ${item.title}`}
                         className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                           isDup
-                            ? 'bg-[#E5E7EB] border-[#D1D5DB] text-[#6B7280] cursor-not-allowed'
+                            ? 'bg-line border-line-strong text-faint cursor-not-allowed'
                             : isSelected
-                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                              : 'bg-white border-[#CBD2DC]'
+                              ? 'bg-accent border-accent text-on-accent'
+                              : 'bg-surface border-line-strong'
                         }`}
                       >
                         {(isSelected || isDup) && <Check className="w-3 h-3" />}
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#111827]">
+                          <span className="text-xs font-semibold text-ink">
                             {item.title}
                             {isDup && (
-                              <span className="ml-2 text-[11px] font-normal text-[#6B7280]">
+                              <span className="ml-2 text-2xs font-normal text-faint">
                                 Already added
                               </span>
                             )}
@@ -806,21 +784,19 @@ export function ProjectsView({
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:text-[#1E40AF] shrink-0"
+                              className="inline-flex items-center gap-1 text-2xs font-medium text-accent hover:text-accent-hover shrink-0"
                             >
                               <span>Link</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
-                        <div className="text-[11px] text-[#6B7280] mt-0.5">
+                        <div className="text-2xs text-faint mt-0.5">
                           {[item.category, DIFFICULTY_LABELS[item.difficulty], item.stack]
                             .filter(Boolean)
-                            .join(' · ')}
+                            .join(', ')}
                         </div>
-                        {item.notes && (
-                          <p className="text-[11px] text-[#525B6B] mt-1">{item.notes}</p>
-                        )}
+                        {item.notes && <p className="text-2xs text-muted mt-1">{item.notes}</p>}
                       </div>
                     </div>
                   );

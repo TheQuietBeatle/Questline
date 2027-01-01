@@ -15,8 +15,8 @@ Balancing LARP campaign prep (character sheets, gear maintenance, packing weight
 
 All features below are verified in the codebase.
 
-- **Overview dashboard (`src/components/OverviewView.tsx`)** — Aggregates kit packing percentage and total weight, 30-day event count, tasks due within 7 days, active certificate average progress, upcoming agenda feed, compact 30-day calendar, active character vitals quick-adjuster, and one-click sample workspace seeding (`Load sample workspace` via `seedSampleWorkspace` in `src/lib/firestoreService.ts`).
-  - Note: the `isEmpty` check in `OverviewView.tsx` currently checks 6 collections (it does not include `data.projects.length === 0`).
+- **Overview dashboard (`src/components/OverviewView.tsx`)** — Aggregates kit packing percentage and total weight, 30-day event count, tasks due within 7 days, active certificate average progress, upcoming agenda feed, 30-day route, active character vitals quick-adjuster, and one-click sample workspace seeding (`Load sample workspace` via `seedSampleWorkspace` in `src/lib/firestoreService.ts`).
+  - The stitched 30-day route (`src/components/RouteLine.tsx`) plots LARP events above the line and deadlines, courses and books below it. On narrow screens the agenda list takes its place.
 - **Character sheets (`src/components/CharactersView.tsx`)** — Tracks active, reserve, and retired characters with level, system, role, faction, portrait presets, HP/Energy steppers (`-5/-1/+1/+5` and `-2/-1/+1/+2`), 6 core attributes (`might`, `agility`, `intellect`, `presence`, `lore`, `resolve`), skills, backstory, campaign notes, assigned inventory weight rollup, and AI-generated side quests/prop ideas (`POST /api/ai/character-hooks`).
   - <!-- Screenshot placeholder --> ![Character Sheets (placeholder)](docs/screenshots/03-characters-sheet.png)
 - **Inventory & packing list (`src/components/InventoryView.tsx`)** — Manages `weapon`, `armor`, `garb`, `alchemy`, `camp`, and `prop` items with character assignment (or shared kit), quantity, weight (`kg`), condition (`ready`, `repair`, `missing`), storage location, one-click packed checkboxes, search, category tabs, and packing progress bar.
@@ -28,11 +28,15 @@ All features below are verified in the codebase.
 - **Projects to Build (`src/components/ProjectsView.tsx`)** — Checklist (default) and Cards views for coding, hardware, AI, or creative project ideas with category, stack, difficulty (`beginner`, `intermediate`, `advanced`), status (`idea`, `building`, `built`), `+25%` progress stepping, built checkbox toggle, safe `https://` reference links, search, and **Import from text** powered by `POST /api/ai/parse-projects` (`batchAddProjects`, capped at 40 items per batch).
   - <!-- Screenshot placeholder --> ![Projects to Build (placeholder)](docs/screenshots/06-projects-to-build.png)
 - **Reading list (`src/components/BooksView.tsx`)** — Tracks `to_read`, `reading`, and `finished` books with author, genre, target finish date, rating (`0–5`), page progress bars, and `+15` / `+40` page buttons.
-- **30-day rolling calendar (`src/components/RollingCalendar.tsx`, `src/lib/dates.ts`)** — Renders both a compact Overview widget and a full agenda grid covering the next 30 days across events (including multi-day ranges), assignments, certificate target dates, and book target dates, with category filtering and quick event creation on any selected day. (Project ideas do not have date fields, so they do not appear on the calendar.)
+- **30-day rolling calendar (`src/components/RollingCalendar.tsx`, `src/lib/dates.ts`)** — Renders a week-aligned grid covering the next 30 days across events (including multi-day ranges), assignments, certificate target dates, and book target dates, with category filtering and quick event creation on any selected day. (Project ideas do not have date fields, so they do not appear on the calendar.)
   - <!-- Screenshot placeholder --> ![30-Day Calendar (placeholder)](docs/screenshots/07-calendar-30-day.png)
-- **AI Quest Advisor (`src/components/AdvisorView.tsx`, `server.ts`)** — Server-side Express proxy calling Google Gemini (`gemini-helium` via `@google/genai` Interactions API) for workspace briefings (`POST /api/ai/briefing`), planning Q&A (`POST /api/ai/ask`) with saved insight history, character plot hooks (`POST /api/ai/character-hooks`), and structured list extraction for certificates and projects. Note: the briefing card subtitle in `AdvisorView.tsx` still reads "all 6 tracker sections" even though `summarizeContext` in `src/lib/aiClient.ts` includes all 7 tracked sections (including `projects`).
+- **AI Quest Advisor (`src/components/AdvisorView.tsx`, `server.ts`)** — Server-side Express proxy calling Google Gemini (`gemini-helium` via `@google/genai` Interactions API) for workspace briefings (`POST /api/ai/briefing`), planning Q&A (`POST /api/ai/ask`) with saved insight history, character plot hooks (`POST /api/ai/character-hooks`), and structured list extraction for certificates and projects.
 - **Owner-scoped Firebase Auth & Firestore (`firestore.rules`, `src/lib/firebase.ts`)** — Google Sign-In (`signInWithPopup`) with strict owner-only read/write rules, `email_verified == true` requirement for writes, strict field allowlists, safe URL validation (`https://` or local `/` paths only), and server timestamp enforcement.
-- **Installable desktop PWA (`vite.config.ts`, `src/components/DesktopPwaUi.tsx`, `src/lib/usePWAInstall.ts`)** — Configured with `vite-plugin-pwa` (Workbox service worker, standalone manifest, generated icons in `public/`, font runtime caching, install guide dialog, and offline shell banner).
+- **Installable desktop PWA (`vite.config.ts`, `src/components/DesktopPwaUi.tsx`, `src/lib/usePWAInstall.ts`)** — Configured with `vite-plugin-pwa` (Workbox service worker, standalone manifest, generated icons in `public/`, bundled font, install guide dialog, and offline shell banner).
+
+## Brand
+
+Logo files are in `public/brand/`. Colour, type and component rules are in [`docs/brand/DESIGN.md`](docs/brand/DESIGN.md), and `docs/brand/brand-sheet.html` shows them as a page. Light and dark themes follow the system, or can be set in the sidebar.
 
 ## Tech Stack
 
@@ -52,7 +56,7 @@ Versions match `package.json`.
 - **AI SDK & model:** `@google/genai` `^2.4.0` using `ai.interactions.create` with model `gemini-helium` (`server.ts`)
 - **Auth & database:** Firebase `^13.5.1` (Google Auth + Cloud Firestore)
 - **Rules linting:** ESLint `^10.17.0` with `@firebase/eslint-plugin-security-rules` `^0.0.2`
-- **PWA / packaging:** `vite-plugin-pwa` `^2.0.0` (Workbox precaching + runtime font caching)
+- **PWA / packaging:** `vite-plugin-pwa` `^2.0.0` (Workbox precaching)
 
 ## Architecture
 

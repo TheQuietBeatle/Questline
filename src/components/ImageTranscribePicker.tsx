@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+} from 'react';
 import { Check, FileText, FileUp, Loader2, Trash2, Upload, X } from 'lucide-react';
 import { transcribeFile } from '../lib/aiClient';
 import {
@@ -98,7 +105,9 @@ export function ImageTranscribePicker({
             if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
           }
           if (dropped.length > 0) {
-            setError(`Only the first ${room} file${room === 1 ? '' : 's'} were added (max ${maxFiles}).`);
+            setError(
+              `Only the first ${room} file${room === 1 ? '' : 's'} were added (max ${maxFiles}).`,
+            );
           }
           return [...prev, ...accepted];
         });
@@ -141,7 +150,10 @@ export function ImageTranscribePicker({
     const files: File[] = [];
     const clipItems = Array.from(e.clipboardData.items ?? []);
     for (const item of clipItems) {
-      if (item.kind === 'file' && (item.type.startsWith('image/') || item.type === 'application/pdf')) {
+      if (
+        item.kind === 'file' &&
+        (item.type.startsWith('image/') || item.type === 'application/pdf')
+      ) {
         const f = item.getAsFile();
         if (f) files.push(f);
       }
@@ -180,7 +192,9 @@ export function ImageTranscribePicker({
         const result = await transcribeFile(base64, mimeType, mode);
         const text = result.transcript?.trim();
         if (!text) {
-          throw new Error(`No readable text found in this ${entry.kind === 'pdf' ? 'PDF' : 'image'}.`);
+          throw new Error(
+            `No readable text found in this ${entry.kind === 'pdf' ? 'PDF' : 'image'}.`,
+          );
         }
         chunks.push(pending.length > 1 ? `--- ${entry.file.name} ---\n${text}` : text);
         succeeded += 1;
@@ -255,30 +269,30 @@ export function ImageTranscribePicker({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`border border-dashed rounded-xl text-center transition-colors cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30 ${
+        className={`border-2 border-dashed rounded-xl text-center transition-colors cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-accent/30 ${
           compact ? 'px-4 py-5' : 'px-5 py-7'
         } ${
           dragging
-            ? 'border-[#1D4ED8] bg-[#EFF6FF]'
-            : 'border-[#CBD2DC] bg-[#FAFBFC] hover:bg-[#F3F6FA] hover:border-[#93B4F5]'
+            ? 'border-accent bg-accent-soft'
+            : 'border-line-strong bg-raised hover:bg-subtle hover:border-accent-line'
         } ${busy ? 'opacity-70 pointer-events-none' : ''}`}
       >
         <div className="flex flex-col items-center gap-2">
           <div
             className={`${
               compact ? 'w-9 h-9' : 'w-10 h-10'
-            } rounded-lg bg-white border border-[#E2E6EC] flex items-center justify-center text-[#1D4ED8]`}
+            } rounded-lg bg-surface border border-line flex items-center justify-center text-accent`}
           >
             <FileUp className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
           </div>
           <div>
-            <div className="text-xs font-semibold text-[#111827]">
-              Drop images or PDFs here, click to browse, or paste screenshot
+            <div className="text-xs font-semibold text-ink">
+              Drop images or PDFs here, click to browse, or paste a screenshot
             </div>
-            <div className="text-[11px] text-[#6B7280] mt-0.5">
-              PNG, JPG, WebP, GIF, or PDF · up to {maxFiles} files · 6 MB images / 10 MB PDFs
+            <div className="text-2xs text-faint mt-0.5">
+              PNG, JPG, WebP, GIF, or PDF. Up to {maxFiles} files, 6 MB per image, 10 MB per PDF.
             </div>
-            <div className="text-[11px] text-[#9CA3AF] mt-0.5">
+            <div className="text-2xs text-faint mt-0.5">
               Files are discarded after transcription and never saved
             </div>
           </div>
@@ -291,43 +305,40 @@ export function ImageTranscribePicker({
             {items.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center gap-3 p-2.5 bg-white border border-[#E2E6EC] rounded-lg"
+                className="flex items-center gap-3 p-2.5 bg-surface border border-line rounded-lg"
               >
                 {item.kind === 'pdf' || !item.previewUrl ? (
-                  <div className="w-11 h-11 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-md border border-accent-line bg-accent-soft text-accent flex items-center justify-center shrink-0">
                     <FileText className="w-5 h-5" />
                   </div>
                 ) : (
                   <img
                     src={item.previewUrl}
                     alt={item.file.name}
-                    className="w-11 h-11 rounded-md object-cover border border-[#E2E6EC] shrink-0 bg-[#F5F6F8]"
+                    className="w-11 h-11 rounded-md object-cover border border-line shrink-0 bg-canvas"
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-[#111827] truncate">
-                    {item.file.name}
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] text-[#6B7280] mt-0.5">
-                    <span className="uppercase font-mono text-[10px] text-[#374151]">
+                  <div className="text-xs font-medium text-ink truncate">{item.file.name}</div>
+                  <div className="flex items-center gap-2 text-2xs text-faint mt-0.5">
+                    <span className="uppercase tabular-nums text-2xs text-body">
                       {item.kind === 'pdf' ? 'PDF' : 'IMG'}
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{formatBytes(item.file.size)}</span>
+                    <span className="tabular-nums">{formatBytes(item.file.size)}</span>
                     {item.status === 'processing' && (
-                      <span className="inline-flex items-center gap-1 text-[#1D4ED8]">
+                      <span className="inline-flex items-center gap-1 text-accent">
                         <Loader2 className="w-3 h-3 animate-spin" />
                         Transcribing
                       </span>
                     )}
                     {item.status === 'done' && (
-                      <span className="inline-flex items-center gap-1 text-emerald-700">
+                      <span className="inline-flex items-center gap-1 text-done">
                         <Check className="w-3 h-3" />
                         Done
                       </span>
                     )}
                     {item.status === 'error' && (
-                      <span className="text-rose-700 truncate">{item.error || 'Failed'}</span>
+                      <span className="text-danger truncate">{item.error || 'Failed'}</span>
                     )}
                   </div>
                 </div>
@@ -336,7 +347,7 @@ export function ImageTranscribePicker({
                   onClick={() => removeItem(item.id)}
                   disabled={busy}
                   aria-label={`Remove ${item.file.name}`}
-                  className="p-1.5 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-md disabled:opacity-40 shrink-0"
+                  className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md disabled:opacity-40 shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -345,12 +356,7 @@ export function ImageTranscribePicker({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={clearAll}
-              disabled={busy}
-              className={btnSecondaryCls}
-            >
+            <button type="button" onClick={clearAll} disabled={busy} className={btnSecondaryCls}>
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>
             </button>
@@ -377,13 +383,13 @@ export function ImageTranscribePicker({
       )}
 
       {notice && !error && (
-        <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+        <p className="text-xs text-done bg-done-soft border border-done-line rounded-lg px-3 py-2">
           {notice}
         </p>
       )}
 
       {error && (
-        <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+        <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-lg px-3 py-2">
           {error}
         </p>
       )}

@@ -1,5 +1,5 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Check, X } from 'lucide-react';
 
 export function Panel({
   children,
@@ -8,13 +8,7 @@ export function Panel({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <div
-      className={`bg-white border border-[#E2E6EC] rounded-xl ${className}`}
-    >
-      {children}
-    </div>
-  );
+  return <div className={`bg-surface border border-line rounded-xl ${className}`}>{children}</div>;
 }
 
 export function PanelHeader({
@@ -27,14 +21,10 @@ export function PanelHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-dashed border-[#D6DCE5]">
+    <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-dashed border-seam">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold text-[#111827] tracking-[-0.01em] truncate">
-          {title}
-        </h2>
-        {meta && (
-          <p className="text-xs text-[#6B7280] mt-0.5 truncate">{meta}</p>
-        )}
+        <h2 className="text-base font-semibold text-ink truncate">{title}</h2>
+        {meta && <p className="text-xs text-faint mt-0.5 truncate">{meta}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -45,24 +35,33 @@ export function ProgressBar({
   value,
   tone = 'accent',
   height = 'h-1.5',
+  label,
 }: {
   value: number;
   tone?: 'accent' | 'emerald' | 'amber' | 'rose' | 'slate';
+  label?: string;
   height?: string;
 }) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
   const fill =
     tone === 'emerald'
-      ? 'bg-emerald-600'
+      ? 'bg-done-fill'
       : tone === 'amber'
-        ? 'bg-amber-600'
+        ? 'bg-warn-fill'
         : tone === 'rose'
-          ? 'bg-rose-600'
+          ? 'bg-danger-fill'
           : tone === 'slate'
-            ? 'bg-slate-600'
-            : 'bg-[#1D4ED8]';
+            ? 'bg-book'
+            : 'bg-accent';
   return (
-    <div className={`w-full ${height} bg-[#EEF1F5] rounded-full overflow-hidden`}>
+    <div
+      className={`w-full ${height} bg-subtle rounded-full overflow-hidden`}
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label ?? 'Progress'}
+    >
       <div
         className={`${height} ${fill} rounded-full transition-[width] duration-300`}
         style={{ width: `${clamped}%` }}
@@ -81,18 +80,19 @@ export function SegmentedTabs<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-1 bg-[#EEF1F5] rounded-lg overflow-x-auto max-w-full">
+    <div className="inline-flex items-center gap-0.5 p-0.5 bg-subtle border border-line rounded-lg overflow-x-auto max-w-full">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(opt.value)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               active
-                ? 'bg-white text-[#111827] border border-[#E2E6EC]'
-                : 'text-[#525B6B] hover:text-[#111827] border border-transparent'
+                ? 'bg-surface text-ink border border-line-strong'
+                : 'text-muted hover:text-ink border border-transparent'
             }`}
           >
             {opt.label}
@@ -115,14 +115,22 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="px-6 py-12 text-center border border-dashed border-[#D1D8E2] rounded-xl bg-[#FAFBFC]">
-      <h3 className="text-[15px] font-semibold text-[#111827]">{title}</h3>
-      <p className="mt-1.5 text-sm text-[#525B6B] max-w-md mx-auto">{description}</p>
+    <div className="px-6 py-14 text-center border border-dashed border-seam rounded-xl bg-raised">
+      <div
+        className="mx-auto mb-5 flex items-center justify-center gap-2 text-seam"
+        aria-hidden="true"
+      >
+        <span className="stitch-x w-12" />
+        <span className="needle w-3 h-4" />
+        <span className="stitch-x w-12 opacity-50" />
+      </div>
+      <h3 className="text-lg font-semibold text-ink">{title}</h3>
+      <p className="mt-1.5 text-sm text-muted max-w-md mx-auto">{description}</p>
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="mt-5 px-4 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors whitespace-nowrap"
+          className="mt-5 px-4 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-lg transition-colors whitespace-nowrap"
         >
           {actionLabel}
         </button>
@@ -144,6 +152,15 @@ export function SlideDrawer({
   subtitle?: string;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div
@@ -152,23 +169,18 @@ export function SlideDrawer({
       aria-modal="true"
       aria-label={title}
     >
-      <div
-        className="fixed inset-0 bg-[#111827]/25 backdrop-blur-[1px]"
-        onClick={onClose}
-      />
-      <div className="relative z-10 w-full max-w-lg h-full bg-white border-l border-[#E2E6EC] flex flex-col">
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-dashed border-[#D6DCE5]">
+      <div className="fixed inset-0 bg-scrim" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-lg h-full bg-surface border-l border-line flex flex-col animate-drawer">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-dashed border-seam">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-[#111827] truncate">{title}</h2>
-            {subtitle && (
-              <p className="text-xs text-[#6B7280] mt-0.5 truncate">{subtitle}</p>
-            )}
+            <h2 className="text-xl font-bold text-ink truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-faint mt-1">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F0F2F5] rounded-lg transition-colors shrink-0"
+            className="p-2 text-faint hover:text-ink hover:bg-subtle rounded-lg transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -180,18 +192,74 @@ export function SlideDrawer({
 }
 
 export function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <label className="block text-xs font-medium text-[#374151] mb-1.5">
-      {children}
-    </label>
-  );
+  return <label className="block text-xs font-medium text-body mb-1.5">{children}</label>;
 }
 
 export const inputCls =
-  'w-full px-3 py-2 text-sm text-[#111827] bg-white border border-[#D8DEE6] rounded-lg focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors placeholder:text-[#9CA3AF]';
+  'w-full px-3 py-2 text-sm text-ink bg-surface border border-line-strong rounded-lg focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none transition-colors placeholder:text-faint';
 
 export const btnPrimaryCls =
-  'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-hover rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const btnSecondaryCls =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1F2937] bg-white border border-[#D8DEE6] hover:bg-[#F5F6F8] rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-body bg-surface border border-line-strong hover:bg-canvas rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+
+export const selectCls =
+  'px-2.5 py-1.5 text-xs font-medium text-body bg-surface border border-line-strong hover:border-faint rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';
+
+/** Check-off box used by every list: tasks, gear, certificates and projects. */
+export function CheckBox({
+  checked,
+  onToggle,
+  label,
+  className = '',
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      onClick={onToggle}
+      className={`relative w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 transition-colors after:absolute after:-inset-2.5 ${
+        checked
+          ? 'bg-done-fill border-done-fill text-on-accent'
+          : 'bg-surface border-line-strong hover:border-accent'
+      } ${className}`}
+    >
+      {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+    </button>
+  );
+}
+
+const STATUS_TONES = {
+  neutral: 'bg-subtle text-body',
+  accent: 'bg-accent-soft text-accent',
+  done: 'bg-done-soft text-done',
+  warn: 'bg-warn-soft text-warn',
+  danger: 'bg-danger-soft text-danger',
+} as const;
+
+export type BadgeTone = keyof typeof STATUS_TONES;
+
+export function Badge({
+  tone = 'neutral',
+  children,
+}: {
+  tone?: BadgeTone;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-semibold whitespace-nowrap ${STATUS_TONES[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}

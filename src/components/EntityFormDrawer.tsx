@@ -23,13 +23,7 @@ import type {
   QuickCreateKind,
   ScheduleEvent,
 } from '../types';
-import {
-  btnPrimaryCls,
-  btnSecondaryCls,
-  FieldLabel,
-  inputCls,
-  SlideDrawer,
-} from './StitchUi';
+import { btnPrimaryCls, btnSecondaryCls, FieldLabel, inputCls, SlideDrawer } from './StitchUi';
 
 export interface DrawerTarget {
   kind: QuickCreateKind;
@@ -60,12 +54,24 @@ export function EntityFormDrawer({
   target: DrawerTarget | null;
   characters: CharacterSheet[];
   onClose: () => void;
-  onSubmitCharacter: (data: Partial<CharacterSheet> & { name: string }, id?: string) => Promise<void>;
-  onSubmitInventory: (data: Partial<InventoryItem> & { name: string }, id?: string) => Promise<void>;
+  onSubmitCharacter: (
+    data: Partial<CharacterSheet> & { name: string },
+    id?: string,
+  ) => Promise<void>;
+  onSubmitInventory: (
+    data: Partial<InventoryItem> & { name: string },
+    id?: string,
+  ) => Promise<void>;
   onSubmitEvent: (data: Partial<ScheduleEvent> & { title: string }, id?: string) => Promise<void>;
   onSubmitBook: (data: Partial<BookEntry> & { title: string }, id?: string) => Promise<void>;
-  onSubmitCertificate: (data: Partial<CertificateGoal> & { title: string }, id?: string) => Promise<void>;
-  onSubmitAssignment: (data: Partial<AssignmentTask> & { title: string }, id?: string) => Promise<void>;
+  onSubmitCertificate: (
+    data: Partial<CertificateGoal> & { title: string },
+    id?: string,
+  ) => Promise<void>;
+  onSubmitAssignment: (
+    data: Partial<AssignmentTask> & { title: string },
+    id?: string,
+  ) => Promise<void>;
   onSubmitProject: (data: Partial<ProjectIdea> & { title: string }, id?: string) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
@@ -410,7 +416,7 @@ export function EntityFormDrawer({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+          <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-lg px-3 py-2">
             {error}
           </p>
         )}
@@ -419,32 +425,66 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Name *</FieldLabel>
-              <input className={inputCls} value={charName} onChange={(e) => setCharName(e.target.value)} maxLength={100} required />
+              <input
+                className={inputCls}
+                value={charName}
+                onChange={(e) => setCharName(e.target.value)}
+                maxLength={100}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>LARP system</FieldLabel>
-                <input className={inputCls} value={charSystem} onChange={(e) => setCharSystem(e.target.value)} placeholder="Bicolline, Empire..." maxLength={80} />
+                <input
+                  className={inputCls}
+                  value={charSystem}
+                  onChange={(e) => setCharSystem(e.target.value)}
+                  placeholder="Bicolline, Empire..."
+                  maxLength={80}
+                />
               </div>
               <div>
                 <FieldLabel>Role / archetype</FieldLabel>
-                <input className={inputCls} value={charRole} onChange={(e) => setCharRole(e.target.value)} placeholder="Scout, Apothecary..." maxLength={80} />
+                <input
+                  className={inputCls}
+                  value={charRole}
+                  onChange={(e) => setCharRole(e.target.value)}
+                  placeholder="Scout, Apothecary..."
+                  maxLength={80}
+                />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
                 <FieldLabel>Faction / guild</FieldLabel>
-                <input className={inputCls} value={charFaction} onChange={(e) => setCharFaction(e.target.value)} maxLength={80} />
+                <input
+                  className={inputCls}
+                  value={charFaction}
+                  onChange={(e) => setCharFaction(e.target.value)}
+                  maxLength={80}
+                />
               </div>
               <div>
                 <FieldLabel>Level</FieldLabel>
-                <input className={inputCls} type="number" min={1} max={100} value={charLevel} onChange={(e) => setCharLevel(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={charLevel}
+                  onChange={(e) => setCharLevel(Number(e.target.value))}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Status</FieldLabel>
-                <select className={inputCls} value={charStatus} onChange={(e) => setCharStatus(e.target.value as CharacterStatus)}>
+                <select
+                  className={inputCls}
+                  value={charStatus}
+                  onChange={(e) => setCharStatus(e.target.value as CharacterStatus)}
+                >
                   <option value="active">Active</option>
                   <option value="reserve">Reserve</option>
                   <option value="retired">Retired</option>
@@ -452,7 +492,11 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Portrait preset</FieldLabel>
-                <select className={inputCls} value={charPortrait} onChange={(e) => setCharPortrait(e.target.value)}>
+                <select
+                  className={inputCls}
+                  value={charPortrait}
+                  onChange={(e) => setCharPortrait(e.target.value)}
+                >
                   {PORTRAIT_OPTIONS.map((p) => (
                     <option key={p.url} value={p.url}>
                       {p.label}
@@ -465,27 +509,55 @@ export function EntityFormDrawer({
             <div className="grid grid-cols-4 gap-2">
               <div>
                 <FieldLabel>HP</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={9999} value={charHpCurrent} onChange={(e) => setCharHpCurrent(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  value={charHpCurrent}
+                  onChange={(e) => setCharHpCurrent(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Max HP</FieldLabel>
-                <input className={inputCls} type="number" min={1} max={9999} value={charHpMax} onChange={(e) => setCharHpMax(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={1}
+                  max={9999}
+                  value={charHpMax}
+                  onChange={(e) => setCharHpMax(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Energy</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={9999} value={charEnergyCurrent} onChange={(e) => setCharEnergyCurrent(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  value={charEnergyCurrent}
+                  onChange={(e) => setCharEnergyCurrent(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Max</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={9999} value={charEnergyMax} onChange={(e) => setCharEnergyMax(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  value={charEnergyMax}
+                  onChange={(e) => setCharEnergyMax(Number(e.target.value))}
+                />
               </div>
             </div>
             <div>
               <FieldLabel>Attributes (0–100)</FieldLabel>
               <div className="grid grid-cols-3 gap-2">
                 {(Object.keys(charStats) as Array<keyof typeof charStats>).map((key) => (
-                  <div key={key} className="bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg px-2.5 py-2">
-                    <span className="block text-[11px] text-[#6B7280] capitalize">{key}</span>
+                  <div key={key} className="bg-raised border border-line rounded-lg px-2.5 py-2">
+                    <span className="block text-2xs text-faint capitalize">{key}</span>
                     <input
                       type="number"
                       min={0}
@@ -494,7 +566,7 @@ export function EntityFormDrawer({
                       onChange={(e) =>
                         setCharStats((prev) => ({ ...prev, [key]: Number(e.target.value) }))
                       }
-                      className="w-full mt-0.5 bg-transparent font-mono text-sm font-semibold text-[#111827] focus:outline-none"
+                      className="w-full mt-0.5 bg-transparent tabular-nums text-sm font-semibold text-ink focus:outline-none"
                     />
                   </div>
                 ))}
@@ -502,15 +574,30 @@ export function EntityFormDrawer({
             </div>
             <div>
               <FieldLabel>Skills (comma-separated)</FieldLabel>
-              <input className={inputCls} value={charSkills} onChange={(e) => setCharSkills(e.target.value)} placeholder="Woodcraft, Alchemy, Shield Wall" />
+              <input
+                className={inputCls}
+                value={charSkills}
+                onChange={(e) => setCharSkills(e.target.value)}
+                placeholder="Woodcraft, Alchemy, Shield Wall"
+              />
             </div>
             <div>
               <FieldLabel>Backstory</FieldLabel>
-              <textarea className={`${inputCls} min-h-[80px]`} value={charBackstory} onChange={(e) => setCharBackstory(e.target.value)} maxLength={2000} />
+              <textarea
+                className={`${inputCls} min-h-[80px]`}
+                value={charBackstory}
+                onChange={(e) => setCharBackstory(e.target.value)}
+                maxLength={2000}
+              />
             </div>
             <div>
               <FieldLabel>Campaign notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[70px]`} value={charNotes} onChange={(e) => setCharNotes(e.target.value)} maxLength={2000} />
+              <textarea
+                className={`${inputCls} min-h-[70px]`}
+                value={charNotes}
+                onChange={(e) => setCharNotes(e.target.value)}
+                maxLength={2000}
+              />
             </div>
           </>
         )}
@@ -519,12 +606,22 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Item name *</FieldLabel>
-              <input className={inputCls} value={invName} onChange={(e) => setInvName(e.target.value)} maxLength={120} required />
+              <input
+                className={inputCls}
+                value={invName}
+                onChange={(e) => setInvName(e.target.value)}
+                maxLength={120}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Category</FieldLabel>
-                <select className={inputCls} value={invCategory} onChange={(e) => setInvCategory(e.target.value as InventoryCategory)}>
+                <select
+                  className={inputCls}
+                  value={invCategory}
+                  onChange={(e) => setInvCategory(e.target.value as InventoryCategory)}
+                >
                   <option value="weapon">Weapon</option>
                   <option value="armor">Armor</option>
                   <option value="garb">Garb</option>
@@ -535,7 +632,11 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Assigned character</FieldLabel>
-                <select className={inputCls} value={invCharacterId} onChange={(e) => setInvCharacterId(e.target.value)}>
+                <select
+                  className={inputCls}
+                  value={invCharacterId}
+                  onChange={(e) => setInvCharacterId(e.target.value)}
+                >
                   <option value="">Shared kit</option>
                   {characters.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -548,15 +649,34 @@ export function EntityFormDrawer({
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <FieldLabel>Quantity</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={9999} value={invQuantity} onChange={(e) => setInvQuantity(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  value={invQuantity}
+                  onChange={(e) => setInvQuantity(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Weight (kg)</FieldLabel>
-                <input className={inputCls} type="number" step="0.1" min={0} max={500} value={invWeight} onChange={(e) => setInvWeight(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={500}
+                  value={invWeight}
+                  onChange={(e) => setInvWeight(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Condition</FieldLabel>
-                <select className={inputCls} value={invCondition} onChange={(e) => setInvCondition(e.target.value as InventoryCondition)}>
+                <select
+                  className={inputCls}
+                  value={invCondition}
+                  onChange={(e) => setInvCondition(e.target.value as InventoryCondition)}
+                >
                   <option value="ready">Ready</option>
                   <option value="repair">Needs repair</option>
                   <option value="missing">Missing</option>
@@ -565,15 +685,31 @@ export function EntityFormDrawer({
             </div>
             <div>
               <FieldLabel>Storage location</FieldLabel>
-              <input className={inputCls} value={invLocation} onChange={(e) => setInvLocation(e.target.value)} placeholder="Gear trunk, craft desk..." maxLength={160} />
+              <input
+                className={inputCls}
+                value={invLocation}
+                onChange={(e) => setInvLocation(e.target.value)}
+                placeholder="Gear trunk, craft desk..."
+                maxLength={160}
+              />
             </div>
-            <label className="inline-flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
-              <input type="checkbox" checked={invPacked} onChange={(e) => setInvPacked(e.target.checked)} className="rounded border-[#CBD2DC] text-[#1D4ED8]" />
+            <label className="inline-flex items-center gap-2 text-xs text-body cursor-pointer">
+              <input
+                type="checkbox"
+                checked={invPacked}
+                onChange={(e) => setInvPacked(e.target.checked)}
+                className="rounded border-line-strong text-accent"
+              />
               <span>Already packed for the next event</span>
             </label>
             <div>
               <FieldLabel>Notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[70px]`} value={invNotes} onChange={(e) => setInvNotes(e.target.value)} maxLength={1000} />
+              <textarea
+                className={`${inputCls} min-h-[70px]`}
+                value={invNotes}
+                onChange={(e) => setInvNotes(e.target.value)}
+                maxLength={1000}
+              />
             </div>
           </>
         )}
@@ -582,12 +718,22 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Event title *</FieldLabel>
-              <input className={inputCls} value={evTitle} onChange={(e) => setEvTitle(e.target.value)} maxLength={140} required />
+              <input
+                className={inputCls}
+                value={evTitle}
+                onChange={(e) => setEvTitle(e.target.value)}
+                maxLength={140}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Type</FieldLabel>
-                <select className={inputCls} value={evType} onChange={(e) => setEvType(e.target.value as EventType)}>
+                <select
+                  className={inputCls}
+                  value={evType}
+                  onChange={(e) => setEvType(e.target.value as EventType)}
+                >
                   <option value="larp">LARP</option>
                   <option value="workshop">Workshop</option>
                   <option value="social">Social / Tavern</option>
@@ -596,7 +742,11 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Status</FieldLabel>
-                <select className={inputCls} value={evStatus} onChange={(e) => setEvStatus(e.target.value as EventStatus)}>
+                <select
+                  className={inputCls}
+                  value={evStatus}
+                  onChange={(e) => setEvStatus(e.target.value as EventStatus)}
+                >
                   <option value="planned">Planned</option>
                   <option value="confirmed">Confirmed</option>
                   <option value="packed">Packed</option>
@@ -607,21 +757,42 @@ export function EntityFormDrawer({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Start date *</FieldLabel>
-                <input className={inputCls} type="date" value={evStart} onChange={(e) => setEvStart(e.target.value)} required />
+                <input
+                  className={inputCls}
+                  type="date"
+                  value={evStart}
+                  onChange={(e) => setEvStart(e.target.value)}
+                  required
+                />
               </div>
               <div>
                 <FieldLabel>End date</FieldLabel>
-                <input className={inputCls} type="date" value={evEnd} onChange={(e) => setEvEnd(e.target.value)} />
+                <input
+                  className={inputCls}
+                  type="date"
+                  value={evEnd}
+                  onChange={(e) => setEvEnd(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Time label</FieldLabel>
-                <input className={inputCls} value={evTime} onChange={(e) => setEvTime(e.target.value)} placeholder="Fri 6 PM – Sun 3 PM" maxLength={60} />
+                <input
+                  className={inputCls}
+                  value={evTime}
+                  onChange={(e) => setEvTime(e.target.value)}
+                  placeholder="Fri 6 PM – Sun 3 PM"
+                  maxLength={60}
+                />
               </div>
               <div>
                 <FieldLabel>Character</FieldLabel>
-                <select className={inputCls} value={evCharId} onChange={(e) => setEvCharId(e.target.value)}>
+                <select
+                  className={inputCls}
+                  value={evCharId}
+                  onChange={(e) => setEvCharId(e.target.value)}
+                >
                   <option value="">None / Out of character</option>
                   {characters.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -633,11 +804,21 @@ export function EntityFormDrawer({
             </div>
             <div>
               <FieldLabel>Location</FieldLabel>
-              <input className={inputCls} value={evLocation} onChange={(e) => setEvLocation(e.target.value)} maxLength={160} />
+              <input
+                className={inputCls}
+                value={evLocation}
+                onChange={(e) => setEvLocation(e.target.value)}
+                maxLength={160}
+              />
             </div>
             <div>
               <FieldLabel>Notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[80px]`} value={evNotes} onChange={(e) => setEvNotes(e.target.value)} maxLength={1500} />
+              <textarea
+                className={`${inputCls} min-h-[80px]`}
+                value={evNotes}
+                onChange={(e) => setEvNotes(e.target.value)}
+                maxLength={1500}
+              />
             </div>
           </>
         )}
@@ -646,22 +827,43 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Book title *</FieldLabel>
-              <input className={inputCls} value={bookTitle} onChange={(e) => setBookTitle(e.target.value)} maxLength={140} required />
+              <input
+                className={inputCls}
+                value={bookTitle}
+                onChange={(e) => setBookTitle(e.target.value)}
+                maxLength={140}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Author</FieldLabel>
-                <input className={inputCls} value={bookAuthor} onChange={(e) => setBookAuthor(e.target.value)} maxLength={120} />
+                <input
+                  className={inputCls}
+                  value={bookAuthor}
+                  onChange={(e) => setBookAuthor(e.target.value)}
+                  maxLength={120}
+                />
               </div>
               <div>
                 <FieldLabel>Genre</FieldLabel>
-                <input className={inputCls} value={bookGenre} onChange={(e) => setBookGenre(e.target.value)} placeholder="Fantasy, History..." maxLength={60} />
+                <input
+                  className={inputCls}
+                  value={bookGenre}
+                  onChange={(e) => setBookGenre(e.target.value)}
+                  placeholder="Fantasy, History..."
+                  maxLength={60}
+                />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <FieldLabel>Status</FieldLabel>
-                <select className={inputCls} value={bookStatus} onChange={(e) => setBookStatus(e.target.value as BookStatus)}>
+                <select
+                  className={inputCls}
+                  value={bookStatus}
+                  onChange={(e) => setBookStatus(e.target.value as BookStatus)}
+                >
                   <option value="to_read">To read</option>
                   <option value="reading">Reading</option>
                   <option value="finished">Finished</option>
@@ -669,26 +871,57 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Pages read</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={10000} value={bookPagesRead} onChange={(e) => setBookPagesRead(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={10000}
+                  value={bookPagesRead}
+                  onChange={(e) => setBookPagesRead(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Total pages</FieldLabel>
-                <input className={inputCls} type="number" min={1} max={10000} value={bookTotalPages} onChange={(e) => setBookTotalPages(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={bookTotalPages}
+                  onChange={(e) => setBookTotalPages(Number(e.target.value))}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Target finish date</FieldLabel>
-                <input className={inputCls} type="date" value={bookTargetDate} onChange={(e) => setBookTargetDate(e.target.value)} />
+                <input
+                  className={inputCls}
+                  type="date"
+                  value={bookTargetDate}
+                  onChange={(e) => setBookTargetDate(e.target.value)}
+                />
               </div>
               <div>
                 <FieldLabel>Rating (0–5)</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={5} value={bookRating} onChange={(e) => setBookRating(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={5}
+                  value={bookRating}
+                  onChange={(e) => setBookRating(Number(e.target.value))}
+                />
               </div>
             </div>
             <div>
               <FieldLabel>Notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[80px]`} value={bookNotes} onChange={(e) => setBookNotes(e.target.value)} maxLength={1500} />
+              <textarea
+                className={`${inputCls} min-h-[80px]`}
+                value={bookNotes}
+                onChange={(e) => setBookNotes(e.target.value)}
+                maxLength={1500}
+              />
             </div>
           </>
         )}
@@ -697,22 +930,44 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Certificate title *</FieldLabel>
-              <input className={inputCls} value={certTitle} onChange={(e) => setCertTitle(e.target.value)} maxLength={140} required />
+              <input
+                className={inputCls}
+                value={certTitle}
+                onChange={(e) => setCertTitle(e.target.value)}
+                maxLength={140}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Provider</FieldLabel>
-                <input className={inputCls} value={certProvider} onChange={(e) => setCertProvider(e.target.value)} placeholder="AWS, Coursera, Red Cross" maxLength={100} />
+                <input
+                  className={inputCls}
+                  value={certProvider}
+                  onChange={(e) => setCertProvider(e.target.value)}
+                  placeholder="AWS, Coursera, Red Cross"
+                  maxLength={100}
+                />
               </div>
               <div>
                 <FieldLabel>Category</FieldLabel>
-                <input className={inputCls} value={certCategory} onChange={(e) => setCertCategory(e.target.value)} placeholder="Cloud, Safety, Design" maxLength={60} />
+                <input
+                  className={inputCls}
+                  value={certCategory}
+                  onChange={(e) => setCertCategory(e.target.value)}
+                  placeholder="Cloud, Safety, Design"
+                  maxLength={60}
+                />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <FieldLabel>Status</FieldLabel>
-                <select className={inputCls} value={certStatus} onChange={(e) => setCertStatus(e.target.value as CertificateStatus)}>
+                <select
+                  className={inputCls}
+                  value={certStatus}
+                  onChange={(e) => setCertStatus(e.target.value as CertificateStatus)}
+                >
                   <option value="wishlist">Wishlist</option>
                   <option value="studying">Studying</option>
                   <option value="scheduled">Scheduled</option>
@@ -721,30 +976,68 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Progress %</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={100} value={certProgress} onChange={(e) => setCertProgress(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={certProgress}
+                  onChange={(e) => setCertProgress(Number(e.target.value))}
+                />
               </div>
               <div>
                 <FieldLabel>Hours logged</FieldLabel>
-                <input className={inputCls} type="number" step="0.5" min={0} max={10000} value={certHours} onChange={(e) => setCertHours(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={10000}
+                  value={certHours}
+                  onChange={(e) => setCertHours(Number(e.target.value))}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Target exam date</FieldLabel>
-                <input className={inputCls} type="date" value={certTargetDate} onChange={(e) => setCertTargetDate(e.target.value)} />
+                <input
+                  className={inputCls}
+                  type="date"
+                  value={certTargetDate}
+                  onChange={(e) => setCertTargetDate(e.target.value)}
+                />
               </div>
               <div>
                 <FieldLabel>Exam cost note</FieldLabel>
-                <input className={inputCls} value={certCost} onChange={(e) => setCertCost(e.target.value)} placeholder="$100 exam" maxLength={80} />
+                <input
+                  className={inputCls}
+                  value={certCost}
+                  onChange={(e) => setCertCost(e.target.value)}
+                  placeholder="$100 exam"
+                  maxLength={80}
+                />
               </div>
             </div>
             <div>
               <FieldLabel>Course / exam link (https://)</FieldLabel>
-              <input className={inputCls} type="url" value={certUrl} onChange={(e) => setCertUrl(e.target.value)} placeholder="https://learn.microsoft.com/..." maxLength={500} />
+              <input
+                className={inputCls}
+                type="url"
+                value={certUrl}
+                onChange={(e) => setCertUrl(e.target.value)}
+                placeholder="https://learn.microsoft.com/..."
+                maxLength={500}
+              />
             </div>
             <div>
               <FieldLabel>Notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[80px]`} value={certNotes} onChange={(e) => setCertNotes(e.target.value)} maxLength={1500} />
+              <textarea
+                className={`${inputCls} min-h-[80px]`}
+                value={certNotes}
+                onChange={(e) => setCertNotes(e.target.value)}
+                maxLength={1500}
+              />
             </div>
           </>
         )}
@@ -753,29 +1046,55 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Title *</FieldLabel>
-              <input className={inputCls} value={asgTitle} onChange={(e) => setAsgTitle(e.target.value)} maxLength={140} required />
+              <input
+                className={inputCls}
+                value={asgTitle}
+                onChange={(e) => setAsgTitle(e.target.value)}
+                maxLength={140}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Scope</FieldLabel>
-                <select className={inputCls} value={asgScope} onChange={(e) => setAsgScope(e.target.value as AssignmentScope)}>
+                <select
+                  className={inputCls}
+                  value={asgScope}
+                  onChange={(e) => setAsgScope(e.target.value as AssignmentScope)}
+                >
                   <option value="class">Class assignment</option>
                   <option value="personal">Personal project</option>
                 </select>
               </div>
               <div>
                 <FieldLabel>Course or project</FieldLabel>
-                <input className={inputCls} value={asgCourse} onChange={(e) => setAsgCourse(e.target.value)} placeholder="CS 310 or Portfolio" maxLength={100} />
+                <input
+                  className={inputCls}
+                  value={asgCourse}
+                  onChange={(e) => setAsgCourse(e.target.value)}
+                  placeholder="CS 310 or Portfolio"
+                  maxLength={100}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Due date *</FieldLabel>
-                <input className={inputCls} type="date" value={asgDue} onChange={(e) => setAsgDue(e.target.value)} required />
+                <input
+                  className={inputCls}
+                  type="date"
+                  value={asgDue}
+                  onChange={(e) => setAsgDue(e.target.value)}
+                  required
+                />
               </div>
               <div>
                 <FieldLabel>Priority</FieldLabel>
-                <select className={inputCls} value={asgPriority} onChange={(e) => setAsgPriority(e.target.value as AssignmentPriority)}>
+                <select
+                  className={inputCls}
+                  value={asgPriority}
+                  onChange={(e) => setAsgPriority(e.target.value as AssignmentPriority)}
+                >
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
@@ -785,7 +1104,11 @@ export function EntityFormDrawer({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Status</FieldLabel>
-                <select className={inputCls} value={asgStatus} onChange={(e) => setAsgStatus(e.target.value as AssignmentStatus)}>
+                <select
+                  className={inputCls}
+                  value={asgStatus}
+                  onChange={(e) => setAsgStatus(e.target.value as AssignmentStatus)}
+                >
                   <option value="todo">To do</option>
                   <option value="in_progress">In progress</option>
                   <option value="done">Done</option>
@@ -793,12 +1116,24 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Progress %</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={100} value={asgProgress} onChange={(e) => setAsgProgress(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={asgProgress}
+                  onChange={(e) => setAsgProgress(Number(e.target.value))}
+                />
               </div>
             </div>
             <div>
               <FieldLabel>Notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[80px]`} value={asgNotes} onChange={(e) => setAsgNotes(e.target.value)} maxLength={1500} />
+              <textarea
+                className={`${inputCls} min-h-[80px]`}
+                value={asgNotes}
+                onChange={(e) => setAsgNotes(e.target.value)}
+                maxLength={1500}
+              />
             </div>
           </>
         )}
@@ -807,22 +1142,45 @@ export function EntityFormDrawer({
           <>
             <div>
               <FieldLabel>Project title *</FieldLabel>
-              <input className={inputCls} value={projTitle} onChange={(e) => setProjTitle(e.target.value)} placeholder="AI Study Buddy, Prop Scanner..." maxLength={140} required />
+              <input
+                className={inputCls}
+                value={projTitle}
+                onChange={(e) => setProjTitle(e.target.value)}
+                placeholder="AI Study Buddy, Prop Scanner..."
+                maxLength={140}
+                required
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Category</FieldLabel>
-                <input className={inputCls} value={projCategory} onChange={(e) => setProjCategory(e.target.value)} placeholder="Web App, AI, Hardware" maxLength={60} />
+                <input
+                  className={inputCls}
+                  value={projCategory}
+                  onChange={(e) => setProjCategory(e.target.value)}
+                  placeholder="Web App, AI, Hardware"
+                  maxLength={60}
+                />
               </div>
               <div>
                 <FieldLabel>Tech stack</FieldLabel>
-                <input className={inputCls} value={projStack} onChange={(e) => setProjStack(e.target.value)} placeholder="React, Python, ESP32" maxLength={160} />
+                <input
+                  className={inputCls}
+                  value={projStack}
+                  onChange={(e) => setProjStack(e.target.value)}
+                  placeholder="React, Python, ESP32"
+                  maxLength={160}
+                />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <FieldLabel>Difficulty</FieldLabel>
-                <select className={inputCls} value={projDifficulty} onChange={(e) => setProjDifficulty(e.target.value as ProjectDifficulty)}>
+                <select
+                  className={inputCls}
+                  value={projDifficulty}
+                  onChange={(e) => setProjDifficulty(e.target.value as ProjectDifficulty)}
+                >
                   <option value="beginner">Beginner</option>
                   <option value="intermediate">Intermediate</option>
                   <option value="advanced">Advanced</option>
@@ -830,7 +1188,11 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Status</FieldLabel>
-                <select className={inputCls} value={projStatus} onChange={(e) => setProjStatus(e.target.value as ProjectStatus)}>
+                <select
+                  className={inputCls}
+                  value={projStatus}
+                  onChange={(e) => setProjStatus(e.target.value as ProjectStatus)}
+                >
                   <option value="idea">Idea</option>
                   <option value="building">Building</option>
                   <option value="built">Built</option>
@@ -838,21 +1200,40 @@ export function EntityFormDrawer({
               </div>
               <div>
                 <FieldLabel>Progress %</FieldLabel>
-                <input className={inputCls} type="number" min={0} max={100} value={projProgress} onChange={(e) => setProjProgress(Number(e.target.value))} />
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={projProgress}
+                  onChange={(e) => setProjProgress(Number(e.target.value))}
+                />
               </div>
             </div>
             <div>
               <FieldLabel>Reference link (https://)</FieldLabel>
-              <input className={inputCls} type="url" value={projUrl} onChange={(e) => setProjUrl(e.target.value)} placeholder="https://github.com/..." maxLength={500} />
+              <input
+                className={inputCls}
+                type="url"
+                value={projUrl}
+                onChange={(e) => setProjUrl(e.target.value)}
+                placeholder="https://github.com/..."
+                maxLength={500}
+              />
             </div>
             <div>
               <FieldLabel>Notes</FieldLabel>
-              <textarea className={`${inputCls} min-h-[80px]`} value={projNotes} onChange={(e) => setProjNotes(e.target.value)} maxLength={1500} />
+              <textarea
+                className={`${inputCls} min-h-[80px]`}
+                value={projNotes}
+                onChange={(e) => setProjNotes(e.target.value)}
+                maxLength={1500}
+              />
             </div>
           </>
         )}
 
-        <div className="pt-4 border-t border-dashed border-[#D6DCE5] flex items-center justify-end gap-2.5">
+        <div className="pt-4 border-t border-dashed border-seam flex items-center justify-end gap-2.5">
           <button type="button" onClick={onClose} className={btnSecondaryCls}>
             Cancel
           </button>
