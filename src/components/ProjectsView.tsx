@@ -23,6 +23,7 @@ import type {
   ProjectIdea,
   ProjectStatus,
 } from '../types';
+import { ImageTranscribePicker } from './ImageTranscribePicker';
 import {
   btnPrimaryCls,
   btnSecondaryCls,
@@ -86,6 +87,7 @@ export function ProjectsView({
 
   // Paste & Import drawer state
   const [importOpen, setImportOpen] = useState(false);
+  const [importMode, setImportMode] = useState<'text' | 'image'>('text');
   const [rawText, setRawText] = useState('');
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState('');
@@ -217,6 +219,7 @@ export function ProjectsView({
     try {
       await onBatchAdd(picked);
       setImportOpen(false);
+      setImportMode('text');
       setRawText('');
       setParsedItems([]);
       setSelectedIdx(new Set());
@@ -248,7 +251,7 @@ export function ProjectsView({
             className={btnSecondaryCls}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            <span>Import from text</span>
+            <span>Import text / file</span>
           </button>
           <button type="button" onClick={onCreate} className={btnPrimaryCls}>
             <Plus className="w-3.5 h-3.5" />
@@ -657,22 +660,52 @@ export function ProjectsView({
         </>
       )}
 
-      {/* AI Paste & Import Drawer */}
+      {/* AI Paste & Image Import Drawer */}
       <SlideDrawer
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        title="Import projects from text"
-        subtitle="Paste project lists, reel notes, or links and Gemini will extract a structured build checklist."
+        title="Import projects"
+        subtitle="Paste notes or upload screenshots and PDFs — Gemini transcribes them and extracts a structured build checklist."
       >
         <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <SegmentedTabs
+              value={importMode}
+              onChange={setImportMode}
+              options={[
+                { value: 'text', label: 'Paste text' },
+                { value: 'image', label: 'Image or PDF' },
+              ]}
+            />
+          </div>
+
+          {importMode === 'image' && (
+            <div className="space-y-2">
+              <ImageTranscribePicker
+                mode="list"
+                compact
+                maxFiles={5}
+                autoClearOnSuccess
+                onTranscribed={(text) => {
+                  setRawText((prev) => (prev.trim() ? `${prev.trim()}\n\n${text}` : text));
+                  setImportMode('text');
+                  setParseError('');
+                }}
+              />
+              <p className="text-[11px] text-[#6B7280]">
+                Only the extracted text is kept — uploaded images and PDFs are discarded immediately and never saved.
+              </p>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-medium text-[#374151] mb-1.5">
-              Paste your project list or notes
+              {rawText.trim() ? 'Text ready to extract (editable)' : 'Paste your project list or notes'}
             </label>
             <textarea
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
-              placeholder="Paste bullet points, coding project ideas, GitHub repos, or notes here..."
+              placeholder="Paste bullet points, coding project ideas, GitHub repos, or upload an image/PDF to transcribe..."
               className={`${inputCls} min-h-[160px] text-xs leading-relaxed font-mono`}
             />
           </div>

@@ -137,3 +137,23 @@ export function parseProjectsFromText(text: string): Promise<{
     text,
   });
 }
+
+export function transcribeFile(
+  fileBase64: string,
+  mimeType: string,
+  mode: 'verbatim' | 'list' = 'verbatim',
+): Promise<{ transcript: string }> {
+  return postJson<{ transcript: string }>('/api/ai/transcribe-file', {
+    fileBase64,
+    mimeType,
+    mode,
+  });
+}
+
+export function transcribeImage(
+  imageBase64: string,
+  mimeType: string,
+  mode: 'verbatim' | 'list' = 'verbatim',
+): Promise<{ transcript: string }> {
+  return transcribeFile(imageBase64, mimeType, mode);
+}

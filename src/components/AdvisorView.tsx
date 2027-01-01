@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshCw, Send, Sparkles, Trash2 } from 'lucide-react';
+import { BookmarkPlus, Check, Copy, RefreshCw, Send, Sparkles, Trash2 } from 'lucide-react';
 import { askQuestAdvisor } from '../lib/aiClient';
 import type {
   AiAskResponse,
@@ -7,6 +7,7 @@ import type {
   AiInsight,
   WorkspaceData,
 } from '../types';
+import { ImageTranscribePicker } from './ImageTranscribePicker';
 import {
   btnPrimaryCls,
   btnSecondaryCls,
@@ -43,6 +44,45 @@ export function AdvisorView({
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState('');
   const [latestAnswer, setLatestAnswer] = useState<AiAskResponse | null>(null);
+
+  const [transcript, setTranscript] = useState('');
+  const [transcriptTitle, setTranscriptTitle] = useState('File transcription');
+  const [copiedTranscript, setCopiedTranscript] = useState(false);
+  const [savingTranscript, setSavingTranscript] = useState(false);
+  const [transcriptNotice, setTranscriptNotice] = useState('');
+
+  const handleCopyTranscript = async () => {
+    if (!transcript.trim()) return;
+    try {
+      await navigator.clipboard.writeText(transcript);
+      setCopiedTranscript(true);
+      setTranscriptNotice('Copied transcription to clipboard.');
+      window.setTimeout(() => setCopiedTranscript(false), 1800);
+    } catch {
+      setTranscriptNotice('Could not access clipboard. Select the text manually to copy.');
+    }
+  };
+
+  const handleSaveTranscript = async () => {
+    const clean = transcript.trim();
+    if (!clean) return;
+    setSavingTranscript(true);
+    setTranscriptNotice('');
+    try {
+      const title = (transcriptTitle.trim() || 'File transcription').slice(0, 140);
+      const body = clean.slice(0, 4000);
+      await onSaveInsight(title, body, [], 'summary');
+      setTranscriptNotice(
+        clean.length > 4000
+          ? 'Saved first 4,000 characters to your insights list.'
+          : 'Saved to your insights list.',
+      );
+    } catch {
+      setTranscriptNotice('Could not save transcription right now.');
+    } finally {
+      setSavingTranscript(false);
+    }
+  };
 
   const handleAsk = async (promptOverride?: string) => {
     const q = (promptOverride ?? question).trim();
@@ -157,6 +197,95 @@ export function AdvisorView({
                       </ul>
                     </div>
                   )}
+                </div>
+              )}
+            </div>
+          </Panel>
+
+          {/* Image transcription panel */}
+          <Panel>
+            <PanelHeader
+              title="Transcribe an image or PDF"
+              meta="Upload screenshots, PDFs, notes, syllabi, or whiteboards"
+            />
+            <div className="p-5 space-y-4">
+              <ImageTranscribePicker
+                mode="verbatim"
+                maxFiles={5}
+                autoClearOnSuccess
+                onTranscribed={(text) => {
+                  setTranscript((prev) => (prev.trim() ? `${prev.trim()}\n\n${text}` : text));
+                  setTranscriptNotice('');
+                }}
+              />
+
+              {transcript && (
+                <div className="pt-4 border-t border-dashed border-[#D6DCE5] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={transcriptTitle}
+                      onChange={(e) => setTranscriptTitle(e.target.value)}
+                      placeholder="Title for saving..."
+                      aria-label="Transcription title"
+                      className={`${inputCls} py-1.5 text-xs sm:max-w-xs`}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyTranscript()}
+                        className={btnSecondaryCls}
+                      >
+                        {copiedTranscript ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedTranscript ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuestion(`Summarize and pull action items from this note:\n\n${transcript.slice(0, 600)}`);
+                          setTranscriptNotice('Inserted into the question box above.');
+                        }}
+                        className={btnSecondaryCls}
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Ask about it</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveTranscript()}
+                        disabled={savingTranscript}
+                        className={btnPrimaryCls}
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                        <span>{savingTranscript ? 'Saving...' : 'Save insight'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    value={transcript}
+                    onChange={(e) => setTranscript(e.target.value)}
+                    aria-label="Transcribed text"
+                    className={`${inputCls} min-h-[160px] text-xs leading-relaxed font-mono`}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#6B7280]">
+                      {transcriptNotice || `${transcript.length.toLocaleString()} characters`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTranscript('');
+                        setTranscriptNotice('');
+                      }}
+                      className="text-xs font-medium text-[#6B7280] hover:text-rose-700"
+                    >
+                      Clear text
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

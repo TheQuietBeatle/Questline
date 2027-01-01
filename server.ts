@@ -11,7 +11,16 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: '1mb' }));
+const defaultJsonParser = express.json({ limit: '1mb' });
+const fileJsonParser = express.json({ limit: '16mb' });
+
+app.use((req, res, next) => {
+  if (req.path === '/api/ai/transcribe-file' || req.path === '/api/ai/transcribe-image') {
+    next();
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -418,6 +427,131 @@ app.post('/api/ai/parse-projects', async (req: Request, res: Response) => {
     const { status, message } = extractErrorMessage(err);
     res.status(status).json({ error: message });
   }
+});
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const ALLOWED_DOCUMENT_MIMES = new Set(['application/pdf']);
+const MAX_DECODED_IMAGE_BYTES = 6 * 1024 * 1024;
+const MAX_DECODED_PDF_BYTES = 10 * 1024 * 1024;
+const BASE64_PATTERN = /^[A-Za-z0-9+/=\s]+$/;
+
+async function handleTranscribeFile(req: Request, res: Response) {
+  if (!ensureApiKey(res)) return;
+  try {
+    const rawMime = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+    const isImage = ALLOWED_IMAGE_MIMES.has(rawMime);
+    const isPdf = ALLOWED_DOCUMENT_MIMES.has(rawMime);
+    if (!isImage && !isPdf) {
+      res.status(400).json({ error: 'Unsupported file format. Upload a PNG, JPG, WebP, GIF, or PDF.' });
+      return;
+    }
+
+    const rawPayload =
+      typeof req.body?.fileBase64 === 'string'
+        ? req.body.fileBase64
+        : typeof req.body?.imageBase64 === 'string'
+          ? req.body.imageBase64
+          : '';
+    let base64 = rawPayload.trim();
+    if (base64.startsWith('data:')) {
+      const commaIdx = base64.indexOf(',');
+      if (commaIdx === -1) {
+        res.status(400).json({ error: 'Invalid file payload.' });
+        return;
+      }
+      const header = base64.slice(5, commaIdx).toLowerCase();
+      const headerMime = header.split(';')[0].trim();
+      if (headerMime !== rawMime || !header.includes('base64')) {
+        res.status(400).json({ error: 'File header does not match declared MIME type.' });
+        return;
+      }
+      base64 = base64.slice(commaIdx + 1).trim();
+    }
+
+    if (!base64 || !BASE64_PATTERN.test(base64)) {
+      res.status(400).json({ error: 'Missing or invalid file data.' });
+      return;
+    }
+
+    const compactBase64 = base64.replace(/\s+/g, '');
+    const padding = compactBase64.endsWith('==') ? 2 : compactBase64.endsWith('=') ? 1 : 0;
+    const decodedBytes = Math.floor((compactBase64.length * 3) / 4) - padding;
+    const maxBytes = isPdf ? MAX_DECODED_PDF_BYTES : MAX_DECODED_IMAGE_BYTES;
+    if (decodedBytes <= 0 || decodedBytes > maxBytes) {
+      res.status(413).json({
+        error: isPdf
+          ? 'PDF must be between 1 byte and 10 MB.'
+          : 'Image must be between 1 byte and 6 MB.',
+      });
+      return;
+    }
+
+    if (isPdf) {
+      const magic = Buffer.from(compactBase64.slice(0, 12), 'base64').subarray(0, 5).toString('ascii');
+      if (magic !== '%PDF-') {
+        res.status(400).json({ error: 'The uploaded file does not appear to be a valid PDF document.' });
+        return;
+      }
+    }
+
+    const mode = req.body?.mode === 'list' ? 'list' : 'verbatim';
+    const promptText = isPdf
+      ? mode === 'list'
+        ? 'Transcribe all readable text from every page of this PDF document accurately, preserving course/project titles, providers, prices, durations, difficulty, bullet points, and any visible or hyperlinked URLs verbatim. Do not invent missing words or links. Return only the transcribed text.'
+        : 'Transcribe all visible text across every page of this PDF document accurately and faithfully, preserving headings, bullet points, tables, line breaks, and URLs verbatim. Separate pages with a blank line. If parts are illegible, mark them as [unclear]. Return only the transcription with no commentary.'
+      : mode === 'list'
+        ? 'Transcribe all readable text from this image accurately, preserving course/project titles, providers, prices, durations, difficulty, bullet points, and any visible URLs verbatim. Do not invent missing words or links. Return only the transcribed text.'
+        : 'Transcribe all visible text in this image accurately and faithfully, preserving headings, bullet points, tables, line breaks, and URLs verbatim. If parts are illegible, mark them as [unclear]. Return only the transcription with no commentary.';
+
+    const mediaPart = isPdf
+      ? ({ type: 'document', mime_type: 'application/pdf', data: compactBase64 } as const)
+      : ({ type: 'image', mime_type: rawMime, data: compactBase64 } as const);
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_NAME,
+      input: [
+        mediaPart,
+        {
+          type: 'text',
+          text: promptText,
+        },
+      ],
+      system_instruction:
+        'You are a precise OCR and document transcription tool. Copy every word, number, label, and URL visible in the file accurately without adding explanations, summaries, or markdown code fences.',
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const transcript = interaction.output_text?.trim() ?? '';
+    if (!transcript) {
+      res.status(502).json({
+        error: isPdf
+          ? 'No readable text could be transcribed from this PDF.'
+          : 'No readable text could be transcribed from this image.',
+      });
+      return;
+    }
+
+    res.json({ transcript });
+  } catch (err) {
+    const { status, message } = extractErrorMessage(err);
+    res.status(status).json({ error: message });
+  }
+}
+
+app.post('/api/ai/transcribe-file', fileJsonParser, handleTranscribeFile);
+app.post('/api/ai/transcribe-image', fileJsonParser, handleTranscribeFile);
+
+app.use((err: { type?: string; status?: number }, _req: Request, res: Response, next: (e?: unknown) => void) => {
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    res.status(413).json({ error: 'Uploaded file is too large (max 6 MB for images, 10 MB for PDFs).' });
+    return;
+  }
+  if (err?.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid request body.' });
+    return;
+  }
+  next(err);
 });
 
 async function startServer() {
