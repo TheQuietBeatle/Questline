@@ -80,7 +80,7 @@ export function RouteLine({
     return () => observer.disconnect();
   }, []);
 
-  const days = useMemo(() => buildNext30Days(), []);
+  const days = useMemo(() => buildNext30Days(), [data]);
   const open = useMemo(
     () =>
       buildCalendarEntries(data).filter((e) => {

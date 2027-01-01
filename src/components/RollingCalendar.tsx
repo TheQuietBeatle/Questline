@@ -159,6 +159,7 @@ export function RollingCalendar({
   googleEvents = [],
   googleConnected = false,
   googleRemembered = false,
+  googleSavedAt = null,
   googleSyncing = false,
   onOpenSync,
   onImportGoogleEvent,
@@ -173,12 +174,14 @@ export function RollingCalendar({
   googleEvents?: SyncedGoogleEvent[];
   googleConnected?: boolean;
   googleRemembered?: boolean;
+  googleSavedAt?: number | null;
   googleSyncing?: boolean;
   onOpenSync?: () => void;
   onImportGoogleEvent?: (ev: SyncedGoogleEvent) => Promise<void>;
 }) {
   const safeMonthsCount = clampMonthCount(monthsCount);
-  const months = useMemo(() => buildCalendarMonths(safeMonthsCount), [safeMonthsCount]);
+  // Worked out again with fresh data, so an app left open moves on to the new day.
+  const months = useMemo(() => buildCalendarMonths(safeMonthsCount), [safeMonthsCount, data]);
   const allDays = useMemo(() => months.flatMap((m) => m.days), [months]);
   const allEntries = useMemo(
     () => buildCalendarEntries(data, googleEvents),
@@ -240,6 +243,18 @@ export function RollingCalendar({
             <p className="text-sm text-muted mt-1">
               {totalOpenInRange} open item{totalOpenInRange === 1 ? '' : 's'} across {rangeLabel}.
             </p>
+            {googleSavedAt !== null && !googleConnected && (
+              <p className="text-xs text-muted mt-1">
+                Google events saved{' '}
+                {new Date(googleSavedAt).toLocaleString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+                . Refresh to update them.
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {onChangeMonthsCount && (
@@ -291,7 +306,7 @@ export function RollingCalendar({
               { value: 'assignment', label: 'Deadlines' },
               { value: 'certificate', label: 'Certificates' },
               { value: 'book', label: 'Books' },
-              ...(googleConnected ? [{ value: 'google' as const, label: 'Google' }] : []),
+              ...(googleConnected || googleEvents.length > 0 ? [{ value: 'google' as const, label: 'Google' }] : []),
             ]}
           />
 

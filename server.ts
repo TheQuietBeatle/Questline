@@ -134,7 +134,7 @@ function dedupeParsedList<T extends { title?: unknown; url?: unknown; notes?: un
 app.post('/api/ai/briefing', async (req: Request, res: Response) => {
   if (!ensureApiKey(res)) return;
   try {
-    const contextJson = safeJsonTruncate(req.body?.context);
+    const contextJson = safeJsonTruncate(req.body?.context, 24000);
     const focus = typeof req.body?.focus === 'string' ? req.body.focus.slice(0, 300) : 'overall balance';
 
     const interaction = await ai.interactions.create({
@@ -146,7 +146,7 @@ app.post('/api/ai/briefing', async (req: Request, res: Response) => {
         `Workspace snapshot JSON: ${contextJson}`,
       ].join('\n'),
       system_instruction:
-        'You are a concise, grounded personal planning assistant for a student balancing classes, certificates, build projects, reading, and events. Write in clear, sharp everyday language with specific references to their real items, deadlines, and dates. Keep headlines under 10 words and every bullet concise and actionable.',
+        'You are a concise, grounded personal planning assistant for a student balancing classes, certificates, build projects, reading, and events. Write in clear, sharp everyday language with specific references to their real items, deadlines, and dates. Certificates in earnedCertificates are already done: count them as achievements and never suggest taking them again. Keep headlines under 10 words and every bullet concise and actionable.',
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -195,7 +195,7 @@ app.post('/api/ai/ask', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Please enter a question for the advisor.' });
       return;
     }
-    const contextJson = safeJsonTruncate(req.body?.context);
+    const contextJson = safeJsonTruncate(req.body?.context, 24000);
 
     const interaction = await ai.interactions.create({
       model: MODEL_NAME,
@@ -205,7 +205,7 @@ app.post('/api/ai/ask', async (req: Request, res: Response) => {
         `Workspace snapshot JSON: ${contextJson}`,
       ].join('\n'),
       system_instruction:
-        'You are a sharp, helpful planning coach for a student juggling class assignments, certificates, build projects, books, and events. Answer directly using concrete names, progress numbers, and dates from their snapshot. Provide 3 to 5 clear action items.',
+        'You are a sharp, helpful planning coach for a student juggling class assignments, certificates, build projects, books, and events. Answer directly using concrete names, progress numbers, and dates from their snapshot. Certificates in earnedCertificates are already done: never suggest taking them again. Provide 3 to 5 clear action items.',
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -501,6 +501,81 @@ app.use((err: { type?: string; status?: number }, _req: Request, res: Response, 
     return;
   }
   next(err);
+});
+
+// --- Items added from the terminal with questline-cli.mjs ---
+const INBOX_ROOT = path.join(__dirname, '.questline');
+const inboxFile = (dir: string, id: string) => path.join(INBOX_ROOT, dir, `${id}.json`);
+const isInboxId = (id: unknown): id is string =>
+  typeof id === 'string' && /^\d+-[0-9a-f]{8}$/.test(id);
+
+// Only this computer may use the inbox. The Host check also blocks other sites
+// that point their own address at it.
+app.use('/api/inbox', (req, res, next) => {
+  const from = req.socket.remoteAddress ?? '';
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from);
+  const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+  if (!local || !['localhost', '127.0.0.1'].includes(host)) {
+    res.status(404).json({ error: 'Not found.' });
+    return;
+  }
+  if (req.method === 'POST' && !req.is('application/json')) {
+    res.status(415).json({ error: 'JSON only.' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+app.get('/api/inbox', (_req: Request, res: Response) => {
+  const folder = path.join(INBOX_ROOT, 'inbox');
+  const names = fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [];
+  const entries = [];
+  for (const name of names) {
+    if (!name.endsWith('.json') || !isInboxId(name.slice(0, -5))) continue;
+    try {
+      entries.push(JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')));
+    } catch {
+      // Unreadable, or another window just claimed it.
+    }
+  }
+  res.json({ entries: entries.slice(0, 50) });
+});
+
+app.post('/api/inbox/claim', (req: Request, res: Response) => {
+  const id = req.body?.id;
+  if (!isInboxId(id)) {
+    res.status(400).json({ error: 'Bad id.' });
+    return;
+  }
+  try {
+    fs.mkdirSync(path.join(INBOX_ROOT, 'saving'), { recursive: true });
+    fs.renameSync(inboxFile('inbox', id), inboxFile('saving', id));
+    res.json({ ok: true });
+  } catch {
+    res.status(409).json({ error: 'Already taken.' });
+  }
+});
+
+app.post('/api/inbox/finish', (req: Request, res: Response) => {
+  const id = req.body?.id;
+  if (!isInboxId(id)) {
+    res.status(400).json({ error: 'Bad id.' });
+    return;
+  }
+  const dir = req.body?.ok === true ? 'done' : 'failed';
+  try {
+    fs.mkdirSync(path.join(INBOX_ROOT, dir), { recursive: true });
+    if (dir === 'failed') {
+      const entry = JSON.parse(fs.readFileSync(inboxFile('saving', id), 'utf8'));
+      entry.error = 'Questline could not save it to your account.';
+      fs.writeFileSync(inboxFile('saving', id), JSON.stringify(entry, null, 2));
+    }
+    fs.renameSync(inboxFile('saving', id), inboxFile(dir, id));
+    res.json({ ok: true });
+  } catch {
+    res.status(409).json({ error: 'Not being saved.' });
+  }
 });
 
 async function startServer() {

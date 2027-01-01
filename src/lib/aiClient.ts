@@ -24,7 +24,12 @@ function summarizeContext(data: WorkspaceData) {
       progress: `${b.pagesRead}/${b.totalPages}`,
       targetDate: b.targetDate,
     })),
-    certificates: data.certificates.slice(0, 12).map((c) => ({
+    // Every earned certificate, so the advisor never suggests one the user already has.
+    earnedCertificates: data.certificates
+      .filter((c) => c.status === 'earned')
+      .slice(0, 150)
+      .map((c) => `${c.title} (${c.provider})`),
+    certificates: data.certificates.filter((c) => c.status !== 'earned').slice(0, 12).map((c) => ({
       title: c.title,
       provider: c.provider,
       status: c.status,

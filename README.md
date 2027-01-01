@@ -214,3 +214,13 @@ No `TODO`, `FIXME`, `HACK`, or `XXX` comments were found in `src/`, `server.ts`,
 - **George Sameh**
 - GitHub: `[VERIFY — no git repository or remote configured in this directory]`
 - Other contributors: `[VERIFY — no git history available]`
+
+## Add items from the terminal
+
+With Questline open and signed in, run this in the project folder:
+
+```
+node questline-cli.mjs add event "Career fair" --date 2027-01-20 --time "10:00" --location "GUC"
+```
+
+`node questline-cli.mjs help` lists every option for events, assignments, certificates, books and projects. If Questline is closed, the item waits in `.questline/` and is saved the next time you open it.
