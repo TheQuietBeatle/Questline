@@ -1,6 +1,6 @@
 # Google Stitch prompts for Questline
 
-Sixteen prompts, one per screen. Each one works alone.
+Thirteen desktop prompts, one per screen. Each one works alone.
 
 1. Start a web project in Stitch and give it `DESIGN.md` from this folder as the design system.
 2. Paste one prompt at a time, in order. Check each screen before the next.
@@ -443,83 +443,6 @@ SHOW EIGHT LABELLED PANELS IN A TWO-COLUMN GRID
 6. Delete dialog, thick glass, radius 28px: "Delete entry?", one sentence, outline "Cancel", solid red "Delete".
 7. AI error: flat red-tinted notice, "Couldn't reach the AI advisor. Try again in a minute." with "Try again".
 8. New entry menu, open, glass, radius 22px: New event, New assignment, New project, New certificate, New book.
-
-STYLE RULES (MUST follow)
-- Look: Apple Liquid Glass, as in iOS 26 and macOS Tahoe. Font: SF Pro, or Inter if it is unavailable. Tabular figures for numbers. Sentence case, no all-caps labels.
-- Glass is ONLY for floating layers: sidebar, top bar capsules, menus, drawers, dialogs, toasts. Glass is translucent white, background blur 18px, 1px bright edge, soft thin shadow. NEVER put glass inside glass.
-- Content panels are solid #FFFFFF, 1px border #DDE2E1, radius 20px, no shadow. Canvas #EEF0EF.
-- NEVER use a gradient, glow or colour blob. What shows through the glass is a giant flat Q logo behind the page: ring #BDCDE8, needle #F4D288, crisp edges.
-- NEVER use purple, violet, indigo or pink.
-- Buttons and segmented tabs are capsules. Primary: solid #1F4480, white text. Secondary: white, border #C3CBCA. Fields: radius 12px.
-- Text: #14213A headings, #2F3B52 body, #4E5A70 secondary.
-- Status: done #2F7A57, due soon #825300 on #FDF3DA, deadline or danger #B93347, books #7A5C46.
-- Yellow #F0BE48 is only for the small diamond needle that marks "you are here".
-- No emoji, stock photos, illustrations, 3D art, icons in circles, marketing copy or fake testimonials.
-- Use only the content listed here. Do not add sections, metrics, charts or features.
-```
-
-## 14. Mobile, sidebar open
-
-```text
-Design ONE mobile web, 390 x 844, screen for Questline, a personal study and career tracker for a computer engineering student. Screen: Mobile, sidebar open.
-
-MOBILE FRAME: no top bar background. A glass capsule with menu icon, small Q mark and page name floats top left, a blue "New entry" capsule top right. No sidebar, no bottom tab bar. 16px side padding, touch targets at least 44px, nothing scrolls sideways.
-LAYOUT
-- A 280px light glass drawer floats on the left, 8px from the edges, radius 28px. The Overview shows behind a flat dark scrim.
-- Logo and close icon on top. Groups: Workspace (Overview active, 30-Day Calendar, AI Advisor), Study (Assignments 5, Certificates 7, Books 2), Career (Projects 3, Events 5).
-- A dashed vertical thread on the left with a yellow diamond beside Overview. Theme icons, user name and sign-out at the bottom.
-
-STYLE RULES (MUST follow)
-- Look: Apple Liquid Glass, as in iOS 26 and macOS Tahoe. Font: SF Pro, or Inter if it is unavailable. Tabular figures for numbers. Sentence case, no all-caps labels.
-- Glass is ONLY for floating layers: sidebar, top bar capsules, menus, drawers, dialogs, toasts. Glass is translucent white, background blur 18px, 1px bright edge, soft thin shadow. NEVER put glass inside glass.
-- Content panels are solid #FFFFFF, 1px border #DDE2E1, radius 20px, no shadow. Canvas #EEF0EF.
-- NEVER use a gradient, glow or colour blob. What shows through the glass is a giant flat Q logo behind the page: ring #BDCDE8, needle #F4D288, crisp edges.
-- NEVER use purple, violet, indigo or pink.
-- Buttons and segmented tabs are capsules. Primary: solid #1F4480, white text. Secondary: white, border #C3CBCA. Fields: radius 12px.
-- Text: #14213A headings, #2F3B52 body, #4E5A70 secondary.
-- Status: done #2F7A57, due soon #825300 on #FDF3DA, deadline or danger #B93347, books #7A5C46.
-- Yellow #F0BE48 is only for the small diamond needle that marks "you are here".
-- No emoji, stock photos, illustrations, 3D art, icons in circles, marketing copy or fake testimonials.
-- Use only the content listed here. Do not add sections, metrics, charts or features.
-```
-
-## 15. Mobile, Overview
-
-```text
-Design ONE mobile web, 390 x 844, screen for Questline, a personal study and career tracker for a computer engineering student. Screen: Mobile, Overview.
-
-MOBILE FRAME: no top bar background. A glass capsule with menu icon, small Q mark and page name floats top left, a blue "New entry" capsule top right. No sidebar, no bottom tab bar. 16px side padding, touch targets at least 44px, nothing scrolls sideways.
-LAYOUT, one column
-- Date, headline "Weekly Ethics Reading Summary is due tomorrow" (30px bold), "3 deadlines this week, 5 events in the next 30 days."
-- Five plain figures in two columns between dashed lines: 3 due within 7 days, 5 events in 30 days, 3 courses in progress, 2 projects in progress, 2 books open.
-- "Coming up": the 30-day route turned vertical. A dashed thread down the left, checkboxes for tasks, blue rings for events, due dates on the right, eight items.
-- Then "AI briefing", "Study and reading" and "Projects to build" as stacked panels.
-
-STYLE RULES (MUST follow)
-- Look: Apple Liquid Glass, as in iOS 26 and macOS Tahoe. Font: SF Pro, or Inter if it is unavailable. Tabular figures for numbers. Sentence case, no all-caps labels.
-- Glass is ONLY for floating layers: sidebar, top bar capsules, menus, drawers, dialogs, toasts. Glass is translucent white, background blur 18px, 1px bright edge, soft thin shadow. NEVER put glass inside glass.
-- Content panels are solid #FFFFFF, 1px border #DDE2E1, radius 20px, no shadow. Canvas #EEF0EF.
-- NEVER use a gradient, glow or colour blob. What shows through the glass is a giant flat Q logo behind the page: ring #BDCDE8, needle #F4D288, crisp edges.
-- NEVER use purple, violet, indigo or pink.
-- Buttons and segmented tabs are capsules. Primary: solid #1F4480, white text. Secondary: white, border #C3CBCA. Fields: radius 12px.
-- Text: #14213A headings, #2F3B52 body, #4E5A70 secondary.
-- Status: done #2F7A57, due soon #825300 on #FDF3DA, deadline or danger #B93347, books #7A5C46.
-- Yellow #F0BE48 is only for the small diamond needle that marks "you are here".
-- No emoji, stock photos, illustrations, 3D art, icons in circles, marketing copy or fake testimonials.
-- Use only the content listed here. Do not add sections, metrics, charts or features.
-```
-
-## 16. Mobile, Certificates checklist
-
-```text
-Design ONE mobile web, 390 x 844, screen for Questline, a personal study and career tracker for a computer engineering student. Screen: Mobile, Certificates checklist.
-
-MOBILE FRAME: no top bar background. A glass capsule with menu icon, small Q mark and page name floats top left, a blue "New entry" capsule top right. No sidebar, no bottom tab bar. 16px side padding, touch targets at least 44px, nothing scrolls sideways.
-LAYOUT, one column
-- Title "Certificates", "1 of 9 earned, 43.5 study hours logged", buttons "Import text / file" and "Add certificate".
-- Status tabs that scroll inside their own strip, a search field with the Checklist / Cards toggle, and dropdowns that wrap to two per row.
-- One panel of rows: checkbox, logo tile and title on top, facts below, then a full-width progress bar with status and percent, then "Open link", "+1h", edit and delete.
-- Rows: Azure AI Fundamentals, Scheduled 80%. AWS Certified Cloud Practitioner, Studying 62%. Claude Code in Action, Studying 50%. Generative AI Explained, Earned.
 
 STYLE RULES (MUST follow)
 - Look: Apple Liquid Glass, as in iOS 26 and macOS Tahoe. Font: SF Pro, or Inter if it is unavailable. Tabular figures for numbers. Sentence case, no all-caps labels.

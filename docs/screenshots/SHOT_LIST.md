@@ -14,7 +14,6 @@ Once signed in locally (`npm run dev`, then click **Load sample workspace** on t
 | `05-certificates-checklist.png` | `1440x900` | Certificates | Checklist view with inline SVG provider logos (AWS, Microsoft, Coursera), earned checkboxes, `Open link` buttons, `+1h` button, and **Import from text** button. |
 | `06-projects-to-build.png` | `1440x900` | Projects | Projects to Build checklist view (`Course Notes Search App`, `Autonomous Syllabus & Flashcard Agent`), difficulty/stack metadata, built checkbox, `+25%` button, and **Import from text** button. |
 | `07-calendar-30-day.png` | `1440x900` | 30-Day Calendar | Full 30-day rolling grid with category filters (Events, Deadlines, Certs, Books) and sticky day-detail panel. |
-| `08-mobile-overview.png` | `390x844` | Mobile Overview | Responsive single-column Overview layout with mobile navigation drawer button and stacked KPI cards. |
 
 ## Privacy Checklist Before Committing Screenshots
 

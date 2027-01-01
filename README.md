@@ -16,7 +16,7 @@ Keeping up with classes, personal build projects, books, events and certificatio
 All features below are verified in the codebase.
 
 - **Overview dashboard (`src/components/OverviewView.tsx`)** — Shows the 30-day event count, tasks due within 7 days, active certificate average progress, upcoming agenda feed, 30-day route, and one-click sample workspace seeding (`Load sample workspace` via `seedSampleWorkspace` in `src/lib/firestoreService.ts`).
-  - The stitched 30-day route (`src/components/RouteLine.tsx`) plots events above the line and deadlines, courses and books below it. On narrow screens the agenda list takes its place.
+  - The stitched 30-day route (`src/components/RouteLine.tsx`) plots events above the line and deadlines, courses and books below it.
 - **Event schedules (`src/components/EventsView.tsx`)** — Tracks events, workshops, meetups and prep sessions (stored as `larp`, `workshop`, `social`, `prep`) with multi-day date ranges, time labels, locations, notes, and one-click status cycling (planned, confirmed, ready, done; "ready" is stored as `packed`).
 - **Assignments & deadlines (`src/components/AssignmentsView.tsx`)** — Tracks `class` and `personal` deliverables with due dates, overdue highlighting, priority levels (`low`, `medium`, `high`), progress bars, show/hide completed toggle, and one-click completion checkboxes.
 - **Certificates & courses (`src/components/CertificatesView.tsx`, `src/components/ProviderLogo.tsx`)** — Checklist (default) and Cards views with search, status tabs (`wishlist`, `studying`, `scheduled`, `earned`), earned checkbox toggle, study-hour/progress quick buttons, safe `https://` external links, inline SVG logos for 15+ providers (AWS, Microsoft, NVIDIA, Google Cloud, Deloitte, EY, KPMG, Anthropic, OpenAI, HashiCorp, Databricks, Oracle, Salesforce, Red Cross, Coursera), and **Import from text** powered by `POST /api/ai/parse-certificates` (`batchAddCertificates`, capped at 40 items per batch).
@@ -189,7 +189,6 @@ All images below are placeholders defined in [`docs/screenshots/SHOT_LIST.md`](d
 | Certificates (`1440x900`) | ![Certificates placeholder](docs/screenshots/05-certificates-checklist.png) |
 | Projects (`1440x900`) | ![Projects placeholder](docs/screenshots/06-projects-to-build.png) |
 | 30-Day Calendar (`1440x900`) | ![30-Day Calendar placeholder](docs/screenshots/07-calendar-30-day.png) |
-| Mobile Overview (`390x844`) | ![Mobile Overview placeholder](docs/screenshots/08-mobile-overview.png) |
 
 ## Challenges and What I Learned
 

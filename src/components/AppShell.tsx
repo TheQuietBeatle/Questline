@@ -8,17 +8,15 @@ import {
   Code2,
   LayoutDashboard,
   LogOut,
-  Menu,
   Monitor,
   Moon,
   Plus,
   Sparkles,
   Sun,
-  X,
 } from 'lucide-react';
 import type { NavSection, QuickCreateKind } from '../types';
 import { useTheme, type ThemeChoice } from '../lib/useTheme';
-import { BrandLockup, BrandMark, BrandPaths } from './Brand';
+import { BrandLockup, BrandPaths } from './Brand';
 import { Glass, SlidingHighlight } from './Glass';
 import { DesktopInstallButton } from './DesktopPwaUi';
 
@@ -103,14 +101,12 @@ export function AppShell({
   counts: Partial<Record<NavSection, number>>;
   children: React.ReactNode;
 }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { choice: theme, setChoice: setTheme } = useTheme();
   const current = SECTION_LABELS[active];
 
   const handleNav = (id: NavSection) => {
     onSelect(id);
-    setMobileOpen(false);
   };
 
   const sidebarContent = (
@@ -123,14 +119,6 @@ export function AppShell({
           className="text-ink rounded-md"
         >
           <BrandLockup className="h-[26px] w-auto" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation"
-          className="lg:hidden p-2.5 text-body hover:text-ink rounded-lg"
-        >
-          <X className="w-5 h-5" />
         </button>
       </div>
 
@@ -239,47 +227,24 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen min-w-[960px]">
       <Backdrop />
 
-      {/* Desktop sidebar */}
+      {/* Sidebar */}
       <Glass
         as="aside"
-        className="hidden lg:block fixed z-40 left-3 inset-y-3 w-[236px] rounded-[26px] overflow-hidden"
+        className="fixed z-40 left-3 inset-y-3 w-[236px] rounded-[26px] overflow-hidden"
       >
         {sidebarContent}
       </Glass>
 
-      {/* Mobile slide-over */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="fixed inset-0 bg-scrim" onClick={() => setMobileOpen(false)} />
-          <Glass
-            as="aside"
-            thick
-            className="absolute left-2 inset-y-2 w-[280px] max-w-[85vw] rounded-[28px] overflow-hidden"
-          >
-            {sidebarContent}
-          </Glass>
-        </div>
-      )}
-
       {/* Main area */}
-      <div className="lg:pl-[248px] min-w-0 flex flex-col">
+      <div className="pl-[248px] min-w-0 flex flex-col">
         {/* The header itself is empty space: only its controls are glass, and the page scrolls under them. */}
         <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 pointer-events-none">
-          <Glass className="pointer-events-auto h-11 rounded-full flex items-center gap-2 min-w-0 pl-1.5 pr-4 lg:pl-4">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
-              className="lg:hidden w-9 h-9 flex items-center justify-center text-ink rounded-full press"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <BrandMark className="lg:hidden w-5 h-5 text-accent shrink-0" />
+          <Glass className="pointer-events-auto h-11 rounded-full flex items-center gap-2 min-w-0 px-4">
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-muted hidden sm:inline whitespace-nowrap">{current.group}</span>
+              <span className="text-muted whitespace-nowrap">{current.group}</span>
               <span className="text-faint hidden sm:inline" aria-hidden="true">
                 /
               </span>
@@ -335,13 +300,13 @@ export function AppShell({
   );
 }
 
-/** A huge, flat Questline mark behind everything. It gives the sidebar glass something to bend. Hidden where there is no sidebar, because text would sit straight on it. */
+/** A huge, flat Questline mark behind everything. It gives the sidebar glass something to bend. */
 function Backdrop() {
   return (
     <div className="fixed inset-0 -z-10 overflow-hidden bg-canvas" aria-hidden="true">
       <svg
         viewBox="90 90 328 328"
-        className="hidden lg:block absolute -left-[250px] bottom-[-90px] w-[620px] h-[620px]"
+        className="absolute -left-[250px] bottom-[-90px] w-[620px] h-[620px]"
       >
         <BrandPaths ring="var(--color-backdrop-ring)" needle="var(--color-backdrop-needle)" />
       </svg>
