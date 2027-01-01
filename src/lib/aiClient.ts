@@ -1,40 +1,21 @@
 import type {
   AiAskResponse,
   AiBriefingResponse,
-  AiCharacterHooksResponse,
-  CharacterSheet,
-  InventoryItem,
   ParsedCertificateItem,
   ParsedProjectItem,
   WorkspaceData,
 } from '../types';
+import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from './events';
 
 function summarizeContext(data: WorkspaceData) {
   return {
-    characters: data.characters.map((c) => ({
-      name: c.name,
-      system: c.system,
-      role: c.role,
-      faction: c.faction,
-      level: c.level,
-      status: c.status,
-      hp: `${c.hpCurrent}/${c.hpMax}`,
-      notes: c.campaignNotes.slice(0, 160),
-    })),
-    inventory: {
-      totalItems: data.inventory.length,
-      packedCount: data.inventory.filter((i) => i.packed).length,
-      repairNeeded: data.inventory.filter((i) => i.condition === 'repair').map((i) => i.name),
-      missing: data.inventory.filter((i) => i.condition === 'missing').map((i) => i.name),
-      totalWeightKg: Math.round(data.inventory.reduce((s, i) => s + i.weightKg * i.quantity, 0) * 10) / 10,
-    },
     events: data.events.slice(0, 15).map((e) => ({
       title: e.title,
-      type: e.type,
+      type: EVENT_TYPE_LABELS[e.type],
       startDate: e.startDate,
       endDate: e.endDate,
       location: e.location,
-      status: e.status,
+      status: EVENT_STATUS_LABELS[e.status],
     })),
     books: data.books.slice(0, 15).map((b) => ({
       title: b.title,
@@ -95,30 +76,6 @@ export function askQuestAdvisor(data: WorkspaceData, question: string): Promise<
   return postJson<AiAskResponse>('/api/ai/ask', {
     question,
     context: summarizeContext(data),
-  });
-}
-
-export function fetchCharacterHooks(
-  character: CharacterSheet,
-  assignedInventory: InventoryItem[],
-): Promise<AiCharacterHooksResponse> {
-  return postJson<AiCharacterHooksResponse>('/api/ai/character-hooks', {
-    character: {
-      name: character.name,
-      system: character.system,
-      role: character.role,
-      faction: character.faction,
-      level: character.level,
-      skills: character.skills,
-      backstory: character.backstory,
-      campaignNotes: character.campaignNotes,
-    },
-    inventory: assignedInventory.map((i) => ({
-      name: i.name,
-      category: i.category,
-      condition: i.condition,
-      packed: i.packed,
-    })),
   });
 }
 

@@ -20,7 +20,6 @@ import {
   ASSIGNMENT_STATUSES,
   BOOK_STATUSES,
   CERT_STATUSES,
-  CHARACTER_STATUSES,
   cleanDate,
   cleanEnum,
   cleanFloat,
@@ -28,13 +27,9 @@ import {
   cleanInt,
   cleanOptionalDate,
   cleanSafeUrl,
-  cleanSkills,
-  cleanStats,
   cleanText,
   EVENT_STATUSES,
   EVENT_TYPES,
-  INVENTORY_CATEGORIES,
-  INVENTORY_CONDITIONS,
   makeDocId,
   PROJECT_DIFFICULTIES,
   PROJECT_STATUSES,
@@ -48,8 +43,6 @@ import type {
   AssignmentTask,
   BookEntry,
   CertificateGoal,
-  CharacterSheet,
-  InventoryItem,
   ProjectIdea,
   ScheduleEvent,
   UserProfile,
@@ -93,10 +86,8 @@ async function fetchOwnerSubcollection<T>(uid: string, sub: string, maxRows = 10
 }
 
 export async function loadWorkspaceData(uid: string): Promise<WorkspaceData> {
-  const [characters, inventory, events, books, certificates, projects, assignments, aiInsights] =
+  const [events, books, certificates, projects, assignments, aiInsights] =
     await Promise.all([
-      fetchOwnerSubcollection<CharacterSheet>(uid, 'characters', 50),
-      fetchOwnerSubcollection<InventoryItem>(uid, 'inventory', 150),
       fetchOwnerSubcollection<ScheduleEvent>(uid, 'events', 100),
       fetchOwnerSubcollection<BookEntry>(uid, 'books', 100),
       fetchOwnerSubcollection<CertificateGoal>(uid, 'certificates', 60),
@@ -106,8 +97,6 @@ export async function loadWorkspaceData(uid: string): Promise<WorkspaceData> {
     ]);
 
   return {
-    characters: characters.sort((a, b) => a.name.localeCompare(b.name)),
-    inventory: inventory.sort((a, b) => a.name.localeCompare(b.name)),
     events: events.sort((a, b) => a.startDate.localeCompare(b.startDate)),
     books: books.sort((a, b) => a.title.localeCompare(b.title)),
     certificates: certificates.sort((a, b) => {
@@ -137,26 +126,11 @@ export async function seedSampleWorkspace(uid: string): Promise<void> {
     const sample = buildSampleStarterData(uid);
     const batch = writeBatch(db);
 
-    for (const c of sample.characters) {
-      const { id, ...rest } = c;
-      batch.set(doc(db, 'users', uid, 'characters', id), {
-        ...rest,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    for (const i of sample.inventory) {
-      const { id, ...rest } = i;
-      batch.set(doc(db, 'users', uid, 'inventory', id), {
-        ...rest,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
     for (const e of sample.events) {
       const { id, ...rest } = e;
       batch.set(doc(db, 'users', uid, 'events', id), {
         ...rest,
+        characterId: '', // Required by firestore.rules; no longer used.
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -205,70 +179,7 @@ export async function seedSampleWorkspace(uid: string): Promise<void> {
   }
 }
 
-// --- Characters ---
-export async function saveCharacter(
-  uid: string,
-  input: Partial<CharacterSheet> & { name: string },
-  existingId?: string,
-): Promise<string> {
-  const id = existingId && cleanId(existingId) ? existingId : makeDocId('char');
-  const path = `users/${uid}/characters/${id}`;
-  const hpMax = cleanInt(input.hpMax, 1, 9999, 20);
-  const energyMax = cleanInt(input.energyMax, 0, 9999, 10);
-  const payload = {
-    name: cleanText(input.name, 100, 'Unnamed Character'),
-    system: cleanText(input.system, 80, 'Custom LARP'),
-    role: cleanText(input.role, 80, 'Adventurer'),
-    faction: cleanText(input.faction, 80, ''),
-    level: cleanInt(input.level, 1, 100, 1),
-    status: cleanEnum(input.status, CHARACTER_STATUSES, 'active'),
-    hpCurrent: cleanInt(input.hpCurrent, 0, 9999, hpMax),
-    hpMax,
-    energyCurrent: cleanInt(input.energyCurrent, 0, 9999, energyMax),
-    energyMax,
-    stats: cleanStats(input.stats),
-    skills: cleanSkills(input.skills ?? []),
-    backstory: cleanText(input.backstory, 2000, ''),
-    campaignNotes: cleanText(input.campaignNotes, 2000, ''),
-    portraitUrl: cleanSafeUrl(input.portraitUrl, 300),
-  };
-
-  try {
-    const ref = doc(db, 'users', uid, 'characters', id);
-    if (existingId) {
-      await updateDoc(ref, { ...payload, updatedAt: serverTimestamp() });
-    } else {
-      await setDoc(ref, {
-        ownerId: uid,
-        ...payload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    return id;
-  } catch (err) {
-    handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
-  }
-}
-
-export async function updateCharacterVitals(
-  uid: string,
-  id: string,
-  hpCurrent: number,
-  energyCurrent: number,
-): Promise<void> {
-  const path = `users/${uid}/characters/${id}`;
-  try {
-    await updateDoc(doc(db, 'users', uid, 'characters', id), {
-      hpCurrent: cleanInt(hpCurrent, 0, 9999, 0),
-      energyCurrent: cleanInt(energyCurrent, 0, 9999, 0),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
-  }
-}
-
+// --- Shared ---
 export async function deleteOwnerItem(uid: string, sub: string, id: string): Promise<void> {
   const path = `users/${uid}/${sub}/${id}`;
   try {
@@ -299,56 +210,6 @@ export async function deleteOwnerItemsBatch(uid: string, sub: string, ids: strin
   }
 }
 
-// --- Inventory ---
-export async function saveInventoryItem(
-  uid: string,
-  input: Partial<InventoryItem> & { name: string },
-  existingId?: string,
-): Promise<string> {
-  const id = existingId && cleanId(existingId) ? existingId : makeDocId('inv');
-  const path = `users/${uid}/inventory/${id}`;
-  const payload = {
-    name: cleanText(input.name, 120, 'New Item'),
-    category: cleanEnum(input.category, INVENTORY_CATEGORIES, 'prop'),
-    characterId: cleanId(input.characterId),
-    quantity: cleanInt(input.quantity, 0, 9999, 1),
-    weightKg: cleanFloat(input.weightKg, 0, 500, 0.5),
-    condition: cleanEnum(input.condition, INVENTORY_CONDITIONS, 'ready'),
-    packed: Boolean(input.packed),
-    location: cleanText(input.location, 160, ''),
-    notes: cleanText(input.notes, 1000, ''),
-  };
-
-  try {
-    const ref = doc(db, 'users', uid, 'inventory', id);
-    if (existingId) {
-      await updateDoc(ref, { ...payload, updatedAt: serverTimestamp() });
-    } else {
-      await setDoc(ref, {
-        ownerId: uid,
-        ...payload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    return id;
-  } catch (err) {
-    handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
-  }
-}
-
-export async function toggleInventoryPacked(uid: string, id: string, packed: boolean): Promise<void> {
-  const path = `users/${uid}/inventory/${id}`;
-  try {
-    await updateDoc(doc(db, 'users', uid, 'inventory', id), {
-      packed: Boolean(packed),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
-  }
-}
-
 // --- Events ---
 export async function saveEvent(
   uid: string,
@@ -367,7 +228,7 @@ export async function saveEvent(
     endDate,
     timeLabel: cleanText(input.timeLabel, 60, ''),
     location: cleanText(input.location, 160, ''),
-    characterId: cleanId(input.characterId),
+    characterId: '', // Required by firestore.rules; no longer used.
     status: cleanEnum(input.status, EVENT_STATUSES, 'planned'),
     notes: cleanText(input.notes, 1500, ''),
   };
@@ -755,7 +616,7 @@ export async function saveAiInsight(
     await setDoc(doc(db, 'users', uid, 'aiInsights', id), {
       ownerId: uid,
       kind,
-      title: cleanText(title, 140, 'Quest Briefing'),
+      title: cleanText(title, 140, 'Briefing'),
       summaryText: cleanText(summaryText, 4000, 'No summary generated.'),
       items: cleanItems,
       createdAt: serverTimestamp(),

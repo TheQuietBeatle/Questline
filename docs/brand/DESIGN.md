@@ -4,7 +4,7 @@ Paste this file into a design or coding tool to keep new screens on brand. The v
 
 ## Idea
 
-The product is a line. One running stitch connects LARP prep and study on a single 30-day route. Calm, practical, lightly editorial. No parchment, gothic type, neon, dragons or gold borders.
+The product is a line. One running stitch connects study, projects and events on a single 30-day route. Calm, practical, lightly editorial.
 
 ## Colour
 
@@ -26,9 +26,9 @@ Named after historic cloth dyes. Components use token names, never raw hex.
 | `accent` | `#1F4480` | `#8DB2EE` | Woad: buttons, links, events |
 | `accent-soft` | `#E6ECF6` | `#1F3252` | Selected rows, event chips |
 | `thread` | `#F0BE48` | `#F0BE48` | Weld: the needle only |
-| `done` | `#256547` | `#7FCBA2` | Earned, built, packed |
-| `warn` | `#825300` | `#F0C265` | Duplicates, repairs, due soon |
-| `danger` | `#A3283A` | `#F19AA5` | Deadlines, delete, missing |
+| `done` | `#256547` | `#7FCBA2` | Done, earned, built |
+| `warn` | `#825300` | `#F0C265` | Duplicates, due soon |
+| `danger` | `#A3283A` | `#F19AA5` | Deadlines, delete, overdue |
 | `book` | `#7A5C46` | `#C9A88F` | Books |
 | `shell` | `#14213A` | `#0A1120` | Sidebar |
 
@@ -52,7 +52,7 @@ Familjen Grotesk for everything, bundled with the app. Use `tabular-nums` for da
 
 - `.stitch-x` and `.stitch-y` draw the running stitch.
 - `.needle` marks where the user is: the current page, or today. One per region.
-- On the route, LARP events go above the line. Deadlines, courses and books go below.
+- On the route, Events go above the line. Deadlines, courses and books go below.
 
 ## Logo
 

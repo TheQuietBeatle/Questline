@@ -7,9 +7,9 @@ import { btnPrimaryCls, btnSecondaryCls, inputCls, Panel, PanelHeader } from './
 
 const QUICK_PROMPTS = [
   'Summarize everything coming up in the next 14 days',
-  'What LARP gear should I pack or fix first?',
-  'Build a study plan balancing my classes, cert, and weekend event',
-  'Which book matches my active character best?',
+  'Which certificate should I finish first?',
+  'Build a study plan around my classes and certificates',
+  'Which project would look best on my CV?',
 ];
 
 export function AdvisorView({
@@ -101,7 +101,7 @@ export function AdvisorView({
         <div>
           <h1 className="page-title">AI Advisor</h1>
           <p className="text-sm text-muted mt-1">
-            Ask about your deadlines, kit and courses. Answers come from what you've tracked.
+            Ask about your deadlines, courses and projects. Answers come from what you've tracked.
           </p>
         </div>
         <button
@@ -149,7 +149,7 @@ export function AdvisorView({
                   type="text"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Ask about deadlines, packing priorities, reading order, or event prep..."
+                  placeholder="Ask about deadlines, study order or what to build next"
                   className={inputCls}
                 />
                 <button
@@ -289,7 +289,7 @@ export function AdvisorView({
           <Panel>
             <PanelHeader
               title="Full workspace briefing"
-              meta="Covers all seven sections of your tracker"
+              meta="Covers all five sections of your tracker"
               action={
                 <button
                   type="button"
@@ -310,8 +310,8 @@ export function AdvisorView({
               )}
               {!briefing && !briefingLoading && (
                 <p className="text-sm text-faint">
-                  Click Generate to receive a structured summary of your active quests, upcoming
-                  deadlines, gear gaps, and study goals.
+                  Gemini sums up your deadlines, courses and projects, then suggests what to do
+                  first.
                 </p>
               )}
               {briefingLoading && (
@@ -353,8 +353,8 @@ export function AdvisorView({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-dashed border-seam text-xs">
                     <div>
-                      <span className="font-semibold text-ink">LARP prep: </span>
-                      <span className="text-muted">{briefing.larpPrepTip}</span>
+                      <span className="font-semibold text-ink">Event prep: </span>
+                      <span className="text-muted">{briefing.eventPrepTip}</span>
                     </div>
                     <div>
                       <span className="font-semibold text-ink">Study balance: </span>

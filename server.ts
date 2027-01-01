@@ -140,13 +140,13 @@ app.post('/api/ai/briefing', async (req: Request, res: Response) => {
     const interaction = await ai.interactions.create({
       model: MODEL_NAME,
       input: [
-        'Analyze this user\'s LARP and personal life tracker data and return a practical quest briefing.',
+        'Analyze this user\'s study and career tracker data and return a practical briefing.',
         `Today's date: ${new Date().toISOString().slice(0, 10)}.`,
         `Requested focus: ${focus}.`,
         `Workspace snapshot JSON: ${contextJson}`,
       ].join('\n'),
       system_instruction:
-        'You are a concise, grounded personal planning assistant for a LARP player balancing character prep, gear inventory, events, reading, certificates, classes, and personal projects. Avoid cheesy roleplay jargon—write in clear, sharp everyday language with specific references to their real items, deadlines, and dates. Keep headlines under 10 words and every bullet concise and actionable.',
+        'You are a concise, grounded personal planning assistant for a student balancing classes, certificates, build projects, reading, and events. Write in clear, sharp everyday language with specific references to their real items, deadlines, and dates. Keep headlines under 10 words and every bullet concise and actionable.',
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -163,10 +163,10 @@ app.post('/api/ai/briefing', async (req: Request, res: Response) => {
               type: 'array',
               items: { type: 'string' },
             },
-            larpPrepTip: { type: 'string' },
+            eventPrepTip: { type: 'string' },
             studyBalanceTip: { type: 'string' },
           },
-          required: ['headline', 'summary', 'priorities', 'suggestions', 'larpPrepTip', 'studyBalanceTip'],
+          required: ['headline', 'summary', 'priorities', 'suggestions', 'eventPrepTip', 'studyBalanceTip'],
         },
       },
       generation_config: { thinking_level: 'low' },
@@ -205,7 +205,7 @@ app.post('/api/ai/ask', async (req: Request, res: Response) => {
         `Workspace snapshot JSON: ${contextJson}`,
       ].join('\n'),
       system_instruction:
-        'You are a sharp, helpful planning coach for someone juggling LARP campaigns, costume/gear prep, books, certificates, class assignments, and personal projects. Answer directly using concrete names, weights, progress numbers, and dates from their snapshot. Provide 3 to 5 clear action items.',
+        'You are a sharp, helpful planning coach for a student juggling class assignments, certificates, build projects, books, and events. Answer directly using concrete names, progress numbers, and dates from their snapshot. Provide 3 to 5 clear action items.',
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -220,57 +220,6 @@ app.post('/api/ai/ask', async (req: Request, res: Response) => {
             },
           },
           required: ['title', 'answer', 'actionItems'],
-        },
-      },
-      generation_config: { thinking_level: 'low' },
-      store: false,
-    });
-
-    const text = interaction.output_text?.trim();
-    if (!text) {
-      res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
-      return;
-    }
-
-    res.json(JSON.parse(text));
-  } catch (err) {
-    const { status, message } = extractErrorMessage(err);
-    res.status(status).json({ error: message });
-  }
-});
-
-app.post('/api/ai/character-hooks', async (req: Request, res: Response) => {
-  if (!ensureApiKey(res)) return;
-  try {
-    const charJson = safeJsonTruncate(req.body?.character, 4000);
-    const inventoryJson = safeJsonTruncate(req.body?.inventory, 2500);
-
-    const interaction = await ai.interactions.create({
-      model: MODEL_NAME,
-      input: [
-        'Suggest practical next-event plot hooks, personal side quests, and costume/prop upgrades for this LARP character.',
-        `Character JSON: ${charJson}`,
-        `Assigned Inventory JSON: ${inventoryJson}`,
-      ].join('\n'),
-      system_instruction:
-        'You help LARP players prepare memorable, grounded character arcs and physical kit upgrades. Return specific, practical ideas tied to the character role, faction, skills, and existing gear.',
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            hookSummary: { type: 'string' },
-            sideQuests: {
-              type: 'array',
-              items: { type: 'string' },
-            },
-            propIdeas: {
-              type: 'array',
-              items: { type: 'string' },
-            },
-          },
-          required: ['hookSummary', 'sideQuests', 'propIdeas'],
         },
       },
       generation_config: { thinking_level: 'low' },

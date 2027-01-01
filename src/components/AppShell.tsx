@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import {
   Award,
-  Backpack,
   BookOpen,
   CalendarDays,
+  CalendarClock,
   CheckSquare,
   Code2,
   LayoutDashboard,
@@ -12,10 +12,8 @@ import {
   Monitor,
   Moon,
   Plus,
-  Shield,
   Sparkles,
   Sun,
-  Tent,
   X,
 } from 'lucide-react';
 import type { NavSection, QuickCreateKind } from '../types';
@@ -40,20 +38,18 @@ const NAV_GROUPS: Array<{
     ],
   },
   {
-    label: 'LARP Kit',
+    label: 'Study',
     items: [
-      { id: 'characters', label: 'Characters', icon: Shield },
-      { id: 'inventory', label: 'Inventory', icon: Backpack },
-      { id: 'events', label: 'Events', icon: Tent },
+      { id: 'assignments', label: 'Assignments', icon: CheckSquare },
+      { id: 'certificates', label: 'Certificates', icon: Award },
+      { id: 'books', label: 'Books', icon: BookOpen },
     ],
   },
   {
-    label: 'Life & Study',
+    label: 'Career',
     items: [
-      { id: 'assignments', label: 'Assignments', icon: CheckSquare },
       { id: 'projects', label: 'Projects', icon: Code2 },
-      { id: 'certificates', label: 'Certificates', icon: Award },
-      { id: 'books', label: 'Books', icon: BookOpen },
+      { id: 'events', label: 'Events', icon: CalendarClock },
     ],
   },
 ];
@@ -62,22 +58,18 @@ const SECTION_LABELS: Record<NavSection, { group: string; title: string }> = {
   overview: { group: 'Workspace', title: 'Overview' },
   calendar: { group: 'Workspace', title: '30-Day Calendar' },
   advisor: { group: 'Workspace', title: 'AI Advisor' },
-  characters: { group: 'LARP Kit', title: 'Characters' },
-  inventory: { group: 'LARP Kit', title: 'Inventory' },
-  events: { group: 'LARP Kit', title: 'Events' },
-  assignments: { group: 'Life & Study', title: 'Assignments' },
-  projects: { group: 'Life & Study', title: 'Projects' },
-  certificates: { group: 'Life & Study', title: 'Certificates' },
-  books: { group: 'Life & Study', title: 'Books' },
+  events: { group: 'Career', title: 'Events' },
+  assignments: { group: 'Study', title: 'Assignments' },
+  projects: { group: 'Career', title: 'Projects' },
+  certificates: { group: 'Study', title: 'Certificates' },
+  books: { group: 'Study', title: 'Books' },
 };
 
 const QUICK_CREATE_OPTIONS: Array<{ kind: QuickCreateKind; label: string }> = [
-  { kind: 'character', label: 'New character sheet' },
-  { kind: 'inventory', label: 'New gear item' },
   { kind: 'event', label: 'New event' },
-  { kind: 'assignment', label: 'New assignment / project' },
-  { kind: 'project', label: 'New project to build' },
-  { kind: 'certificate', label: 'New certificate goal' },
+  { kind: 'assignment', label: 'New assignment' },
+  { kind: 'project', label: 'New project' },
+  { kind: 'certificate', label: 'New certificate' },
   { kind: 'book', label: 'New book' },
 ];
 

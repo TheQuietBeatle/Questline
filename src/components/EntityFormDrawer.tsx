@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { todayStr } from '../lib/dates';
-import { PORTRAIT_OPTIONS } from '../lib/sampleData';
+import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../lib/events';
 import type {
   AssignmentPriority,
   AssignmentScope,
@@ -10,13 +10,8 @@ import type {
   BookStatus,
   CertificateGoal,
   CertificateStatus,
-  CharacterSheet,
-  CharacterStatus,
   EventStatus,
   EventType,
-  InventoryCategory,
-  InventoryCondition,
-  InventoryItem,
   ProjectDifficulty,
   ProjectIdea,
   ProjectStatus,
@@ -27,24 +22,13 @@ import { btnPrimaryCls, btnSecondaryCls, FieldLabel, inputCls, SlideDrawer } fro
 
 export interface DrawerTarget {
   kind: QuickCreateKind;
-  record?:
-    | CharacterSheet
-    | InventoryItem
-    | ScheduleEvent
-    | BookEntry
-    | CertificateGoal
-    | AssignmentTask
-    | ProjectIdea
-    | null;
+  record?: ScheduleEvent | BookEntry | CertificateGoal | AssignmentTask | ProjectIdea | null;
   defaultDate?: string;
 }
 
 export function EntityFormDrawer({
   target,
-  characters,
   onClose,
-  onSubmitCharacter,
-  onSubmitInventory,
   onSubmitEvent,
   onSubmitBook,
   onSubmitCertificate,
@@ -52,16 +36,7 @@ export function EntityFormDrawer({
   onSubmitProject,
 }: {
   target: DrawerTarget | null;
-  characters: CharacterSheet[];
   onClose: () => void;
-  onSubmitCharacter: (
-    data: Partial<CharacterSheet> & { name: string },
-    id?: string,
-  ) => Promise<void>;
-  onSubmitInventory: (
-    data: Partial<InventoryItem> & { name: string },
-    id?: string,
-  ) => Promise<void>;
   onSubmitEvent: (data: Partial<ScheduleEvent> & { title: string }, id?: string) => Promise<void>;
   onSubmitBook: (data: Partial<BookEntry> & { title: string }, id?: string) => Promise<void>;
   onSubmitCertificate: (
@@ -77,41 +52,6 @@ export function EntityFormDrawer({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  // Character state
-  const [charName, setCharName] = useState('');
-  const [charSystem, setCharSystem] = useState('');
-  const [charRole, setCharRole] = useState('');
-  const [charFaction, setCharFaction] = useState('');
-  const [charLevel, setCharLevel] = useState(1);
-  const [charStatus, setCharStatus] = useState<CharacterStatus>('active');
-  const [charHpCurrent, setCharHpCurrent] = useState(20);
-  const [charHpMax, setCharHpMax] = useState(20);
-  const [charEnergyCurrent, setCharEnergyCurrent] = useState(10);
-  const [charEnergyMax, setCharEnergyMax] = useState(10);
-  const [charStats, setCharStats] = useState({
-    might: 10,
-    agility: 10,
-    intellect: 10,
-    presence: 10,
-    lore: 10,
-    resolve: 10,
-  });
-  const [charSkills, setCharSkills] = useState('');
-  const [charBackstory, setCharBackstory] = useState('');
-  const [charNotes, setCharNotes] = useState('');
-  const [charPortrait, setCharPortrait] = useState<string>(PORTRAIT_OPTIONS[0].url);
-
-  // Inventory state
-  const [invName, setInvName] = useState('');
-  const [invCategory, setInvCategory] = useState<InventoryCategory>('garb');
-  const [invCharacterId, setInvCharacterId] = useState('');
-  const [invQuantity, setInvQuantity] = useState(1);
-  const [invWeight, setInvWeight] = useState(0.5);
-  const [invCondition, setInvCondition] = useState<InventoryCondition>('ready');
-  const [invPacked, setInvPacked] = useState(false);
-  const [invLocation, setInvLocation] = useState('');
-  const [invNotes, setInvNotes] = useState('');
-
   // Event state
   const [evTitle, setEvTitle] = useState('');
   const [evType, setEvType] = useState<EventType>('larp');
@@ -119,7 +59,6 @@ export function EntityFormDrawer({
   const [evEnd, setEvEnd] = useState(todayStr());
   const [evTime, setEvTime] = useState('');
   const [evLocation, setEvLocation] = useState('');
-  const [evCharId, setEvCharId] = useState('');
   const [evStatus, setEvStatus] = useState<EventStatus>('planned');
   const [evNotes, setEvNotes] = useState('');
 
@@ -171,37 +110,7 @@ export function EntityFormDrawer({
     if (!target) return;
     const rec = target.record;
 
-    if (target.kind === 'character') {
-      const c = rec as CharacterSheet | undefined;
-      setCharName(c?.name ?? '');
-      setCharSystem(c?.system ?? '');
-      setCharRole(c?.role ?? '');
-      setCharFaction(c?.faction ?? '');
-      setCharLevel(c?.level ?? 1);
-      setCharStatus(c?.status ?? 'active');
-      setCharHpCurrent(c?.hpCurrent ?? 20);
-      setCharHpMax(c?.hpMax ?? 20);
-      setCharEnergyCurrent(c?.energyCurrent ?? 10);
-      setCharEnergyMax(c?.energyMax ?? 10);
-      setCharStats(
-        c?.stats ?? { might: 10, agility: 10, intellect: 10, presence: 10, lore: 10, resolve: 10 },
-      );
-      setCharSkills(c?.skills?.join(', ') ?? '');
-      setCharBackstory(c?.backstory ?? '');
-      setCharNotes(c?.campaignNotes ?? '');
-      setCharPortrait(c?.portraitUrl || PORTRAIT_OPTIONS[0].url);
-    } else if (target.kind === 'inventory') {
-      const i = rec as InventoryItem | undefined;
-      setInvName(i?.name ?? '');
-      setInvCategory(i?.category ?? 'garb');
-      setInvCharacterId(i?.characterId ?? '');
-      setInvQuantity(i?.quantity ?? 1);
-      setInvWeight(i?.weightKg ?? 0.5);
-      setInvCondition(i?.condition ?? 'ready');
-      setInvPacked(i?.packed ?? false);
-      setInvLocation(i?.location ?? '');
-      setInvNotes(i?.notes ?? '');
-    } else if (target.kind === 'event') {
+    if (target.kind === 'event') {
       const e = rec as ScheduleEvent | undefined;
       const start = e?.startDate ?? target.defaultDate ?? todayStr();
       setEvTitle(e?.title ?? '');
@@ -210,7 +119,6 @@ export function EntityFormDrawer({
       setEvEnd(e?.endDate ?? start);
       setEvTime(e?.timeLabel ?? '');
       setEvLocation(e?.location ?? '');
-      setEvCharId(e?.characterId ?? '');
       setEvStatus(e?.status ?? 'planned');
       setEvNotes(e?.notes ?? '');
     } else if (target.kind === 'book') {
@@ -263,13 +171,11 @@ export function EntityFormDrawer({
 
   const isEdit = Boolean(target.record?.id);
   const titles: Record<QuickCreateKind, string> = {
-    character: isEdit ? 'Edit character sheet' : 'New character sheet',
-    inventory: isEdit ? 'Edit gear item' : 'New gear item',
     event: isEdit ? 'Edit event' : 'New event',
     book: isEdit ? 'Edit book' : 'New book',
     certificate: isEdit ? 'Edit certificate' : 'New certificate',
-    assignment: isEdit ? 'Edit assignment / project' : 'New assignment / project',
-    project: isEdit ? 'Edit project' : 'New project to build',
+    assignment: isEdit ? 'Edit assignment' : 'New assignment',
+    project: isEdit ? 'Edit project' : 'New project',
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -278,48 +184,7 @@ export function EntityFormDrawer({
     setSaving(true);
     try {
       const id = target.record?.id;
-      if (target.kind === 'character') {
-        if (!charName.trim()) throw new Error('Character name is required.');
-        await onSubmitCharacter(
-          {
-            name: charName,
-            system: charSystem || 'Custom LARP',
-            role: charRole || 'Adventurer',
-            faction: charFaction,
-            level: charLevel,
-            status: charStatus,
-            hpCurrent: charHpCurrent,
-            hpMax: charHpMax,
-            energyCurrent: charEnergyCurrent,
-            energyMax: charEnergyMax,
-            stats: charStats,
-            skills: charSkills
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean),
-            backstory: charBackstory,
-            campaignNotes: charNotes,
-            portraitUrl: charPortrait,
-          },
-          id,
-        );
-      } else if (target.kind === 'inventory') {
-        if (!invName.trim()) throw new Error('Item name is required.');
-        await onSubmitInventory(
-          {
-            name: invName,
-            category: invCategory,
-            characterId: invCharacterId,
-            quantity: invQuantity,
-            weightKg: invWeight,
-            condition: invCondition,
-            packed: invPacked,
-            location: invLocation,
-            notes: invNotes,
-          },
-          id,
-        );
-      } else if (target.kind === 'event') {
+      if (target.kind === 'event') {
         if (!evTitle.trim()) throw new Error('Event title is required.');
         await onSubmitEvent(
           {
@@ -329,7 +194,6 @@ export function EntityFormDrawer({
             endDate: evEnd >= evStart ? evEnd : evStart,
             timeLabel: evTime,
             location: evLocation,
-            characterId: evCharId,
             status: evStatus,
             notes: evNotes,
           },
@@ -421,299 +285,6 @@ export function EntityFormDrawer({
           </p>
         )}
 
-        {target.kind === 'character' && (
-          <>
-            <div>
-              <FieldLabel>Name *</FieldLabel>
-              <input
-                className={inputCls}
-                value={charName}
-                onChange={(e) => setCharName(e.target.value)}
-                maxLength={100}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <FieldLabel>LARP system</FieldLabel>
-                <input
-                  className={inputCls}
-                  value={charSystem}
-                  onChange={(e) => setCharSystem(e.target.value)}
-                  placeholder="Bicolline, Empire..."
-                  maxLength={80}
-                />
-              </div>
-              <div>
-                <FieldLabel>Role / archetype</FieldLabel>
-                <input
-                  className={inputCls}
-                  value={charRole}
-                  onChange={(e) => setCharRole(e.target.value)}
-                  placeholder="Scout, Apothecary..."
-                  maxLength={80}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <FieldLabel>Faction / guild</FieldLabel>
-                <input
-                  className={inputCls}
-                  value={charFaction}
-                  onChange={(e) => setCharFaction(e.target.value)}
-                  maxLength={80}
-                />
-              </div>
-              <div>
-                <FieldLabel>Level</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={charLevel}
-                  onChange={(e) => setCharLevel(Number(e.target.value))}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <FieldLabel>Status</FieldLabel>
-                <select
-                  className={inputCls}
-                  value={charStatus}
-                  onChange={(e) => setCharStatus(e.target.value as CharacterStatus)}
-                >
-                  <option value="active">Active</option>
-                  <option value="reserve">Reserve</option>
-                  <option value="retired">Retired</option>
-                </select>
-              </div>
-              <div>
-                <FieldLabel>Portrait preset</FieldLabel>
-                <select
-                  className={inputCls}
-                  value={charPortrait}
-                  onChange={(e) => setCharPortrait(e.target.value)}
-                >
-                  {PORTRAIT_OPTIONS.map((p) => (
-                    <option key={p.url} value={p.url}>
-                      {p.label}
-                    </option>
-                  ))}
-                  <option value="">None</option>
-                </select>
-              </div>
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              <div>
-                <FieldLabel>HP</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={charHpCurrent}
-                  onChange={(e) => setCharHpCurrent(Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <FieldLabel>Max HP</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={1}
-                  max={9999}
-                  value={charHpMax}
-                  onChange={(e) => setCharHpMax(Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <FieldLabel>Energy</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={charEnergyCurrent}
-                  onChange={(e) => setCharEnergyCurrent(Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <FieldLabel>Max</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={charEnergyMax}
-                  onChange={(e) => setCharEnergyMax(Number(e.target.value))}
-                />
-              </div>
-            </div>
-            <div>
-              <FieldLabel>Attributes (0–100)</FieldLabel>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(charStats) as Array<keyof typeof charStats>).map((key) => (
-                  <div key={key} className="bg-raised border border-line rounded-lg px-2.5 py-2">
-                    <span className="block text-2xs text-faint capitalize">{key}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={charStats[key]}
-                      onChange={(e) =>
-                        setCharStats((prev) => ({ ...prev, [key]: Number(e.target.value) }))
-                      }
-                      className="w-full mt-0.5 bg-transparent tabular-nums text-sm font-semibold text-ink focus:outline-none"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div>
-              <FieldLabel>Skills (comma-separated)</FieldLabel>
-              <input
-                className={inputCls}
-                value={charSkills}
-                onChange={(e) => setCharSkills(e.target.value)}
-                placeholder="Woodcraft, Alchemy, Shield Wall"
-              />
-            </div>
-            <div>
-              <FieldLabel>Backstory</FieldLabel>
-              <textarea
-                className={`${inputCls} min-h-[80px]`}
-                value={charBackstory}
-                onChange={(e) => setCharBackstory(e.target.value)}
-                maxLength={2000}
-              />
-            </div>
-            <div>
-              <FieldLabel>Campaign notes</FieldLabel>
-              <textarea
-                className={`${inputCls} min-h-[70px]`}
-                value={charNotes}
-                onChange={(e) => setCharNotes(e.target.value)}
-                maxLength={2000}
-              />
-            </div>
-          </>
-        )}
-
-        {target.kind === 'inventory' && (
-          <>
-            <div>
-              <FieldLabel>Item name *</FieldLabel>
-              <input
-                className={inputCls}
-                value={invName}
-                onChange={(e) => setInvName(e.target.value)}
-                maxLength={120}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <FieldLabel>Category</FieldLabel>
-                <select
-                  className={inputCls}
-                  value={invCategory}
-                  onChange={(e) => setInvCategory(e.target.value as InventoryCategory)}
-                >
-                  <option value="weapon">Weapon</option>
-                  <option value="armor">Armor</option>
-                  <option value="garb">Garb</option>
-                  <option value="alchemy">Alchemy</option>
-                  <option value="camp">Camp</option>
-                  <option value="prop">Prop</option>
-                </select>
-              </div>
-              <div>
-                <FieldLabel>Assigned character</FieldLabel>
-                <select
-                  className={inputCls}
-                  value={invCharacterId}
-                  onChange={(e) => setInvCharacterId(e.target.value)}
-                >
-                  <option value="">Shared kit</option>
-                  {characters.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <FieldLabel>Quantity</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={invQuantity}
-                  onChange={(e) => setInvQuantity(Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <FieldLabel>Weight (kg)</FieldLabel>
-                <input
-                  className={inputCls}
-                  type="number"
-                  step="0.1"
-                  min={0}
-                  max={500}
-                  value={invWeight}
-                  onChange={(e) => setInvWeight(Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <FieldLabel>Condition</FieldLabel>
-                <select
-                  className={inputCls}
-                  value={invCondition}
-                  onChange={(e) => setInvCondition(e.target.value as InventoryCondition)}
-                >
-                  <option value="ready">Ready</option>
-                  <option value="repair">Needs repair</option>
-                  <option value="missing">Missing</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <FieldLabel>Storage location</FieldLabel>
-              <input
-                className={inputCls}
-                value={invLocation}
-                onChange={(e) => setInvLocation(e.target.value)}
-                placeholder="Gear trunk, craft desk..."
-                maxLength={160}
-              />
-            </div>
-            <label className="inline-flex items-center gap-2 text-xs text-body cursor-pointer">
-              <input
-                type="checkbox"
-                checked={invPacked}
-                onChange={(e) => setInvPacked(e.target.checked)}
-                className="rounded border-line-strong text-accent"
-              />
-              <span>Already packed for the next event</span>
-            </label>
-            <div>
-              <FieldLabel>Notes</FieldLabel>
-              <textarea
-                className={`${inputCls} min-h-[70px]`}
-                value={invNotes}
-                onChange={(e) => setInvNotes(e.target.value)}
-                maxLength={1000}
-              />
-            </div>
-          </>
-        )}
-
         {target.kind === 'event' && (
           <>
             <div>
@@ -734,10 +305,11 @@ export function EntityFormDrawer({
                   value={evType}
                   onChange={(e) => setEvType(e.target.value as EventType)}
                 >
-                  <option value="larp">LARP</option>
-                  <option value="workshop">Workshop</option>
-                  <option value="social">Social / Tavern</option>
-                  <option value="prep">Kit Prep</option>
+                  {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((k) => (
+                    <option key={k} value={k}>
+                      {EVENT_TYPE_LABELS[k]}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -747,10 +319,11 @@ export function EntityFormDrawer({
                   value={evStatus}
                   onChange={(e) => setEvStatus(e.target.value as EventStatus)}
                 >
-                  <option value="planned">Planned</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="packed">Packed</option>
-                  <option value="done">Completed</option>
+                  {(Object.keys(EVENT_STATUS_LABELS) as EventStatus[]).map((k) => (
+                    <option key={k} value={k}>
+                      {EVENT_STATUS_LABELS[k]}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -782,34 +355,20 @@ export function EntityFormDrawer({
                   className={inputCls}
                   value={evTime}
                   onChange={(e) => setEvTime(e.target.value)}
-                  placeholder="Fri 6 PM – Sun 3 PM"
+                  placeholder="6:00 PM to 8:00 PM"
                   maxLength={60}
                 />
               </div>
               <div>
-                <FieldLabel>Character</FieldLabel>
-                <select
+                <FieldLabel>Location</FieldLabel>
+                <input
                   className={inputCls}
-                  value={evCharId}
-                  onChange={(e) => setEvCharId(e.target.value)}
-                >
-                  <option value="">None / Out of character</option>
-                  {characters.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  value={evLocation}
+                  onChange={(e) => setEvLocation(e.target.value)}
+                  placeholder="Campus or online"
+                  maxLength={160}
+                />
               </div>
-            </div>
-            <div>
-              <FieldLabel>Location</FieldLabel>
-              <input
-                className={inputCls}
-                value={evLocation}
-                onChange={(e) => setEvLocation(e.target.value)}
-                maxLength={160}
-              />
             </div>
             <div>
               <FieldLabel>Notes</FieldLabel>
@@ -851,7 +410,7 @@ export function EntityFormDrawer({
                   className={inputCls}
                   value={bookGenre}
                   onChange={(e) => setBookGenre(e.target.value)}
-                  placeholder="Fantasy, History..."
+                  placeholder="Software, History"
                   maxLength={60}
                 />
               </div>
@@ -945,7 +504,7 @@ export function EntityFormDrawer({
                   className={inputCls}
                   value={certProvider}
                   onChange={(e) => setCertProvider(e.target.value)}
-                  placeholder="AWS, Coursera, Red Cross"
+                  placeholder="AWS, Microsoft, Coursera"
                   maxLength={100}
                 />
               </div>
@@ -955,7 +514,7 @@ export function EntityFormDrawer({
                   className={inputCls}
                   value={certCategory}
                   onChange={(e) => setCertCategory(e.target.value)}
-                  placeholder="Cloud, Safety, Design"
+                  placeholder="Cloud, AI, Security"
                   maxLength={60}
                 />
               </div>
@@ -1146,7 +705,7 @@ export function EntityFormDrawer({
                 className={inputCls}
                 value={projTitle}
                 onChange={(e) => setProjTitle(e.target.value)}
-                placeholder="AI Study Buddy, Prop Scanner..."
+                placeholder="AI study buddy"
                 maxLength={140}
                 required
               />

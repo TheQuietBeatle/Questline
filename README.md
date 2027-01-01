@@ -1,6 +1,6 @@
 # Questline
 
-Personal LARP character, gear inventory, event, reading, certificate, build-project, and deadline tracker with a rolling 30-day calendar and Gemini-powered planning advisor.
+Personal tracker for classes, certificates, build projects, reading, events and deadlines, with a rolling 30-day calendar and Gemini-powered planning advisor.
 
 <!-- Screenshot placeholder: capture using docs/screenshots/SHOT_LIST.md -->
 ![Questline Overview Dashboard (placeholder — docs/screenshots/01-overview-dashboard.png)](docs/screenshots/01-overview-dashboard.png)
@@ -9,19 +9,15 @@ Personal LARP character, gear inventory, event, reading, certificate, build-proj
 
 ## About
 
-Balancing LARP campaign prep (character sheets, gear maintenance, packing weight, weekend schedules) alongside classes, personal build projects, books, and certification tracks usually spreads information across disconnected notes and spreadsheets. Questline brings those records into one installable desktop-friendly web app backed by owner-scoped Firebase Firestore storage and server-side Gemini endpoints for briefings, Q&A, plot hooks, and text-to-checklist extraction.
+Keeping up with classes, personal build projects, books, events and certification tracks usually spreads information across disconnected notes and spreadsheets. Questline brings those records into one installable desktop-friendly web app backed by owner-scoped Firebase Firestore storage and server-side Gemini endpoints for briefings, Q&A, plot hooks, and text-to-checklist extraction.
 
 ## Features
 
 All features below are verified in the codebase.
 
-- **Overview dashboard (`src/components/OverviewView.tsx`)** — Aggregates kit packing percentage and total weight, 30-day event count, tasks due within 7 days, active certificate average progress, upcoming agenda feed, 30-day route, active character vitals quick-adjuster, and one-click sample workspace seeding (`Load sample workspace` via `seedSampleWorkspace` in `src/lib/firestoreService.ts`).
-  - The stitched 30-day route (`src/components/RouteLine.tsx`) plots LARP events above the line and deadlines, courses and books below it. On narrow screens the agenda list takes its place.
-- **Character sheets (`src/components/CharactersView.tsx`)** — Tracks active, reserve, and retired characters with level, system, role, faction, portrait presets, HP/Energy steppers (`-5/-1/+1/+5` and `-2/-1/+1/+2`), 6 core attributes (`might`, `agility`, `intellect`, `presence`, `lore`, `resolve`), skills, backstory, campaign notes, assigned inventory weight rollup, and AI-generated side quests/prop ideas (`POST /api/ai/character-hooks`).
-  - <!-- Screenshot placeholder --> ![Character Sheets (placeholder)](docs/screenshots/03-characters-sheet.png)
-- **Inventory & packing list (`src/components/InventoryView.tsx`)** — Manages `weapon`, `armor`, `garb`, `alchemy`, `camp`, and `prop` items with character assignment (or shared kit), quantity, weight (`kg`), condition (`ready`, `repair`, `missing`), storage location, one-click packed checkboxes, search, category tabs, and packing progress bar.
-  - <!-- Screenshot placeholder --> ![Inventory Packing List (placeholder)](docs/screenshots/04-inventory-packing.png)
-- **Event schedules (`src/components/EventsView.tsx`)** — Tracks `larp`, `workshop`, `social`, and `prep` events with multi-day date ranges, time labels, locations, linked characters, notes, and one-click status cycling (`planned` -> `confirmed` -> `packed` -> `done`).
+- **Overview dashboard (`src/components/OverviewView.tsx`)** — Shows the 30-day event count, tasks due within 7 days, active certificate average progress, upcoming agenda feed, 30-day route, and one-click sample workspace seeding (`Load sample workspace` via `seedSampleWorkspace` in `src/lib/firestoreService.ts`).
+  - The stitched 30-day route (`src/components/RouteLine.tsx`) plots events above the line and deadlines, courses and books below it. On narrow screens the agenda list takes its place.
+- **Event schedules (`src/components/EventsView.tsx`)** — Tracks events, workshops, meetups and prep sessions (stored as `larp`, `workshop`, `social`, `prep`) with multi-day date ranges, time labels, locations, notes, and one-click status cycling (planned, confirmed, ready, done; "ready" is stored as `packed`).
 - **Assignments & deadlines (`src/components/AssignmentsView.tsx`)** — Tracks `class` and `personal` deliverables with due dates, overdue highlighting, priority levels (`low`, `medium`, `high`), progress bars, show/hide completed toggle, and one-click completion checkboxes.
 - **Certificates & courses (`src/components/CertificatesView.tsx`, `src/components/ProviderLogo.tsx`)** — Checklist (default) and Cards views with search, status tabs (`wishlist`, `studying`, `scheduled`, `earned`), earned checkbox toggle, study-hour/progress quick buttons, safe `https://` external links, inline SVG logos for 15+ providers (AWS, Microsoft, NVIDIA, Google Cloud, Deloitte, EY, KPMG, Anthropic, OpenAI, HashiCorp, Databricks, Oracle, Salesforce, Red Cross, Coursera), and **Import from text** powered by `POST /api/ai/parse-certificates` (`batchAddCertificates`, capped at 40 items per batch).
   - <!-- Screenshot placeholder --> ![Certificates Checklist (placeholder)](docs/screenshots/05-certificates-checklist.png)
@@ -30,7 +26,7 @@ All features below are verified in the codebase.
 - **Reading list (`src/components/BooksView.tsx`)** — Tracks `to_read`, `reading`, and `finished` books with author, genre, target finish date, rating (`0–5`), page progress bars, and `+15` / `+40` page buttons.
 - **30-day rolling calendar (`src/components/RollingCalendar.tsx`, `src/lib/dates.ts`)** — Renders a week-aligned grid covering the next 30 days across events (including multi-day ranges), assignments, certificate target dates, and book target dates, with category filtering and quick event creation on any selected day. (Project ideas do not have date fields, so they do not appear on the calendar.)
   - <!-- Screenshot placeholder --> ![30-Day Calendar (placeholder)](docs/screenshots/07-calendar-30-day.png)
-- **AI Quest Advisor (`src/components/AdvisorView.tsx`, `server.ts`)** — Server-side Express proxy calling Google Gemini (`gemini-helium` via `@google/genai` Interactions API) for workspace briefings (`POST /api/ai/briefing`), planning Q&A (`POST /api/ai/ask`) with saved insight history, character plot hooks (`POST /api/ai/character-hooks`), and structured list extraction for certificates and projects.
+- **AI Quest Advisor (`src/components/AdvisorView.tsx`, `server.ts`)** — Server-side Express proxy calling Google Gemini (`gemini-helium` via `@google/genai` Interactions API) for workspace briefings (`POST /api/ai/briefing`), planning Q&A (`POST /api/ai/ask`) with saved insight history, and structured list extraction for certificates and projects.
 - **Owner-scoped Firebase Auth & Firestore (`firestore.rules`, `src/lib/firebase.ts`)** — Google Sign-In (`signInWithPopup`) with strict owner-only read/write rules, `email_verified == true` requirement for writes, strict field allowlists, safe URL validation (`https://` or local `/` paths only), and server timestamp enforcement.
 - **Installable desktop PWA (`vite.config.ts`, `src/components/DesktopPwaUi.tsx`, `src/lib/usePWAInstall.ts`)** — Configured with `vite-plugin-pwa` (Workbox service worker, standalone manifest, generated icons in `public/`, bundled font, install guide dialog, and offline shell banner).
 
@@ -84,7 +80,6 @@ Versions match `package.json`.
 │   ├── main.tsx                 # React mount + service worker registration
 │   ├── index.css                # Tailwind v4 theme tokens & base styles
 │   ├── types.ts                 # Domain & API TypeScript interfaces
-│   ├── assets/images/           # Local banner and 3 character portraits
 │   ├── components/              # AppShell, StitchUi, views, forms, calendar, PWA UI
 │   └── lib/                     # Firebase, Firestore CRUD, AI client, dates, validation, sample data
 ├── tsconfig.json                # TypeScript config
@@ -107,8 +102,6 @@ flowchart LR
 All user data lives under `/users/{userId}` with owner-only access (`request.auth.uid == userId`, verified email required for writes):
 
 - `/users/{userId}` — `UserProfile` (`ownerId`, `displayName`, `photoURL`, `demoSeeded`)
-- `/users/{userId}/characters/{characterId}` — `CharacterSheet`
-- `/users/{userId}/inventory/{itemId}` — `InventoryItem`
 - `/users/{userId}/events/{eventId}` — `ScheduleEvent`
 - `/users/{userId}/books/{bookId}` — `BookEntry`
 - `/users/{userId}/certificates/{certId}` — `CertificateGoal`
@@ -151,7 +144,7 @@ Create a local `.env` file with at least `GEMINI_API_KEY` before starting the se
 npm run dev
 ```
 
-On first sign-in, click **Load sample workspace** on the Overview screen to populate starter LARP characters, inventory, events, books, certificates, assignments, and projects from `src/lib/sampleData.ts`.
+On first sign-in, click **Load sample workspace** on the Overview screen to populate starter events, books, certificates, assignments, and projects from `src/lib/sampleData.ts`.
 
 ### Build & Production Start
 
@@ -193,8 +186,6 @@ All images below are placeholders defined in [`docs/screenshots/SHOT_LIST.md`](d
 | --- | --- |
 | Sign-In (`1440x900`) | ![Sign-In placeholder](docs/screenshots/02-sign-in.png) |
 | Overview (`1440x900`) | ![Overview placeholder](docs/screenshots/01-overview-dashboard.png) |
-| Characters (`1440x900`) | ![Characters placeholder](docs/screenshots/03-characters-sheet.png) |
-| Inventory (`1440x900`) | ![Inventory placeholder](docs/screenshots/04-inventory-packing.png) |
 | Certificates (`1440x900`) | ![Certificates placeholder](docs/screenshots/05-certificates-checklist.png) |
 | Projects (`1440x900`) | ![Projects placeholder](docs/screenshots/06-projects-to-build.png) |
 | 30-Day Calendar (`1440x900`) | ![30-Day Calendar placeholder](docs/screenshots/07-calendar-30-day.png) |

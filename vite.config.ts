@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Questline — LARP & Life Tracker',
+          name: 'Questline — Study & Career Tracker',
           short_name: 'Questline',
-          description: 'Lightweight desktop tracker for LARP character sheets, inventory, events, books, certificates, deadlines, and 30-day schedule.',
+          description: 'Personal tracker for classes, certificates, build projects, reading and events, with a 30-day calendar and an AI planning advisor.',
           theme_color: '#14213A',
           background_color: '#EEF0EF',
           display: 'standalone',

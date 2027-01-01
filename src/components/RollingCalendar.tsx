@@ -7,6 +7,7 @@ import {
   isDateInRange,
   parseDateStr,
 } from '../lib/dates';
+import { EVENT_TYPE_LABELS } from '../lib/events';
 import type { NavSection, WorkspaceData } from '../types';
 import { btnSecondaryCls, Panel, PanelHeader, SegmentedTabs } from './StitchUi';
 
@@ -31,7 +32,7 @@ export function buildCalendarEntries(data: WorkspaceData): CalendarEntry[] {
       id: `evt_${ev.id}`,
       kind: 'event',
       title: ev.title,
-      subtitle: `${ev.type.toUpperCase().slice(0, 1) + ev.type.slice(1)}, ${ev.location || 'location to be set'}`,
+      subtitle: `${EVENT_TYPE_LABELS[ev.type]}, ${ev.location || 'location to be set'}`,
       dateStr: ev.startDate,
       endDateStr: ev.endDate,
       done: ev.status === 'done',

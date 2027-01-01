@@ -1,13 +1,8 @@
 import { useMemo } from 'react';
-import { Backpack, BookOpen, Sparkles } from 'lucide-react';
+import { BookOpen, Sparkles } from 'lucide-react';
 import { diffDaysFromToday, formatRelativeDue, formatShortDate } from '../lib/dates';
-import type {
-  AiBriefingResponse,
-  AssignmentTask,
-  CharacterSheet,
-  NavSection,
-  WorkspaceData,
-} from '../types';
+import { EVENT_TYPE_LABELS } from '../lib/events';
+import type { AiBriefingResponse, AssignmentTask, NavSection, WorkspaceData } from '../types';
 import { RouteLine } from './RouteLine';
 import { ProviderLogo } from './ProviderLogo';
 import {
@@ -29,7 +24,6 @@ export function OverviewView({
   onNavigate,
   onAddEventOnDate,
   onToggleAssignmentDone,
-  onUpdateVitals,
   briefing,
   briefingLoading,
   briefingError,
@@ -42,15 +36,12 @@ export function OverviewView({
   onNavigate: (section: NavSection) => void;
   onAddEventOnDate: (dateStr: string) => void;
   onToggleAssignmentDone: (task: AssignmentTask) => void;
-  onUpdateVitals: (char: CharacterSheet, hpDelta: number, energyDelta: number) => void;
   briefing: AiBriefingResponse | null;
   briefingLoading: boolean;
   briefingError: string;
   onGenerateBriefing: () => void;
 }) {
   const isEmpty =
-    data.characters.length === 0 &&
-    data.inventory.length === 0 &&
     data.events.length === 0 &&
     data.assignments.length === 0 &&
     data.projects.length === 0 &&
@@ -58,12 +49,6 @@ export function OverviewView({
     data.certificates.length === 0;
 
   const stats = useMemo(() => {
-    const packedCount = data.inventory.filter((i) => i.packed).length;
-    const packPct = data.inventory.length
-      ? Math.round((packedCount / data.inventory.length) * 100)
-      : 0;
-    const totalWeight =
-      Math.round(data.inventory.reduce((s, i) => s + i.weightKg * i.quantity, 0) * 10) / 10;
     const dueSoon = data.assignments.filter((a) => {
       if (a.status === 'done') return false;
       const d = diffDaysFromToday(a.dueDate);
@@ -84,9 +69,6 @@ export function OverviewView({
       : 0;
 
     return {
-      packedCount,
-      packPct,
-      totalWeight,
       dueSoon,
       upcomingEvents,
       readingNow,
@@ -95,9 +77,6 @@ export function OverviewView({
       certActiveCount: certActive.length,
     };
   }, [data]);
-
-  const activeChar =
-    data.characters.find((c) => c.status === 'active') ?? data.characters[0] ?? null;
 
   const upcomingFeed = useMemo(() => {
     const items: Array<{
@@ -118,7 +97,7 @@ export function OverviewView({
         id: `ev_${ev.id}`,
         kind: 'event',
         title: ev.title,
-        meta: `${ev.type.charAt(0).toUpperCase() + ev.type.slice(1)}, ${ev.location || 'location to be set'}`,
+        meta: `${EVENT_TYPE_LABELS[ev.type]}, ${ev.location || 'location to be set'}`,
         dateStr: ev.startDate,
         sortDays: d,
       });
@@ -142,11 +121,6 @@ export function OverviewView({
     return items.sort((a, b) => a.sortDays - b.sortDays).slice(0, 8);
   }, [data.events, data.assignments]);
 
-  const kitAttention = useMemo(
-    () => data.inventory.filter((i) => i.condition !== 'ready' || !i.packed).slice(0, 5),
-    [data.inventory],
-  );
-
   const activeBooks = useMemo(
     () => data.books.filter((b) => b.status === 'reading').slice(0, 3),
     [data.books],
@@ -157,43 +131,31 @@ export function OverviewView({
     [data.certificates],
   );
 
-  const nextEvent = useMemo(
-    () =>
-      data.events
-        .filter((e) => e.status !== 'done' && diffDaysFromToday(e.endDate || e.startDate) >= 0)
-        // A LARP weekend is the thing to get ready for; fall back to any other event.
-        .sort(
-          (a, b) =>
-            Number(b.type === 'larp') - Number(a.type === 'larp') ||
-            a.startDate.localeCompare(b.startDate),
-        )[0] ?? null,
-    [data.events],
+  const activeProjects = useMemo(
+    () => data.projects.filter((p) => p.status !== 'built').slice(0, 3),
+    [data.projects],
   );
+  const buildingCount = data.projects.filter((p) => p.status === 'building').length;
 
-  const daysToEvent = nextEvent ? diffDaysFromToday(nextEvent.startDate) : 0;
-  const dueBefore = nextEvent
-    ? data.assignments.filter(
-        (a) => a.status !== 'done' && diffDaysFromToday(a.dueDate) <= Math.max(0, daysToEvent),
-      ).length
-    : stats.dueSoon;
-  const toPack = data.inventory.length - stats.packedCount;
-
-  const headline = !nextEvent
-    ? 'No events ahead'
-    : daysToEvent <= 0
-      ? `${nextEvent.title} is on now`
-      : daysToEvent === 1
-        ? `${nextEvent.title} is tomorrow`
-        : `${nextEvent.title} in ${daysToEvent} days`;
+  const overdueCount = upcomingFeed.filter((i) => i.kind !== 'event' && i.sortDays < 0).length;
+  // The next thing ahead; overdue work is called out under the headline instead.
+  const next = upcomingFeed.find((i) => i.sortDays >= 0) ?? null;
+  const when = !next
+    ? ''
+    : next.sortDays === 0
+      ? 'today'
+      : next.sortDays === 1
+        ? 'tomorrow'
+        : `in ${next.sortDays} days`;
+  const headline = !next
+    ? 'Nothing ahead in the next 30 days'
+    : next.kind === 'event'
+      ? `${next.title} ${next.sortDays <= 1 ? `is ${when}` : when}`
+      : `${next.title} is due ${when}`;
 
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
   const figures: Array<{ nav: NavSection; value: string; label: string; alert?: boolean }> = [
-    {
-      nav: 'inventory',
-      value: `${stats.packedCount} of ${data.inventory.length}`,
-      label: `packed, ${stats.totalWeight} kg in all`,
-    },
     {
       nav: 'assignments',
       value: String(stats.dueSoon),
@@ -202,6 +164,7 @@ export function OverviewView({
     },
     { nav: 'events', value: String(stats.upcomingEvents), label: 'events in 30 days' },
     { nav: 'certificates', value: String(stats.certActiveCount), label: 'courses in progress' },
+    { nav: 'projects', value: String(buildingCount), label: 'projects in progress' },
     { nav: 'books', value: String(stats.readingNow), label: 'books open' },
   ];
 
@@ -223,7 +186,7 @@ export function OverviewView({
         </div>
         <EmptyState
           title="Nothing tracked yet"
-          description="Use New entry to add a character, an event or a deadline. To look around first, load the sample workspace."
+          description="Use New entry to add a deadline, a course or a project. To look around first, load the sample workspace."
           actionLabel={
             demoSeeded ? undefined : seeding ? 'Loading sample…' : 'Load sample workspace'
           }
@@ -242,15 +205,12 @@ export function OverviewView({
             {headline}
           </h1>
           <p className="mt-2 text-base text-muted">
-            {nextEvent && daysToEvent > 0 ? 'Before you leave: ' : 'Open now: '}
-            {plural(dueBefore, 'deadline')} and {plural(toPack, 'item')} to pack.
+            {overdueCount > 0 ? `${plural(overdueCount, 'deadline')} overdue. ` : ''}
+            {plural(stats.dueSoon, 'deadline')} this week, {plural(stats.upcomingEvents, 'event')}{' '}
+            in the next 30 days.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button type="button" onClick={() => onNavigate('inventory')} className={btnSecondaryCls}>
-            <Backpack className="w-3.5 h-3.5" />
-            <span>Pack kit</span>
-          </button>
           <button
             type="button"
             onClick={onGenerateBriefing}
@@ -377,7 +337,7 @@ export function OverviewView({
               {!briefing && !briefingLoading && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <p className="text-sm text-muted max-w-md">
-                    Gemini reads your deadlines, gear and courses, then says what to do first.
+                    Gemini reads your deadlines, courses and projects, then says what to do first.
                   </p>
                   <button type="button" onClick={onGenerateBriefing} className={btnPrimaryCls}>
                     <Sparkles className="w-3.5 h-3.5" />
@@ -399,9 +359,9 @@ export function OverviewView({
                       </li>
                     ))}
                   </ol>
-                  {briefing.larpPrepTip && (
+                  {briefing.eventPrepTip && (
                     <p className="mt-4 pt-4 border-t border-dashed border-seam text-sm text-muted">
-                      {briefing.larpPrepTip}
+                      {briefing.eventPrepTip}
                     </p>
                   )}
                 </div>
@@ -411,101 +371,6 @@ export function OverviewView({
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          {activeChar && (
-            <Panel className="overflow-hidden">
-              <div className="flex">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('characters')}
-                  aria-label={`Open ${activeChar.name}'s sheet`}
-                  className="w-32 sm:w-36 shrink-0 bg-subtle"
-                >
-                  {activeChar.portraitUrl ? (
-                    <img
-                      src={activeChar.portraitUrl}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-4xl font-bold text-faint">
-                      {activeChar.name.slice(0, 1)}
-                    </span>
-                  )}
-                </button>
-                <div className="p-5 min-w-0 flex-1">
-                  <h2 className="text-xl font-bold text-ink tracking-[-0.01em]">
-                    {activeChar.name}
-                  </h2>
-                  <p className="text-xs text-muted mt-0.5">
-                    Level {activeChar.level} {activeChar.role}
-                  </p>
-                  <div className="mt-4 space-y-3">
-                    <VitalRow
-                      label="HP"
-                      current={activeChar.hpCurrent}
-                      max={activeChar.hpMax}
-                      tone="emerald"
-                      onChange={(d) => onUpdateVitals(activeChar, d, 0)}
-                    />
-                    <VitalRow
-                      label="Energy"
-                      current={activeChar.energyCurrent}
-                      max={activeChar.energyMax}
-                      tone="accent"
-                      onChange={(d) => onUpdateVitals(activeChar, 0, d)}
-                    />
-                  </div>
-                </div>
-              </div>
-              {activeChar.campaignNotes && (
-                <p className="px-5 py-4 border-t border-dashed border-seam text-sm text-body">
-                  {activeChar.campaignNotes}
-                </p>
-              )}
-            </Panel>
-          )}
-
-          <Panel>
-            <PanelHeader
-              title="Still to pack or fix"
-              action={
-                <button type="button" onClick={() => onNavigate('inventory')} className={linkCls}>
-                  Open inventory
-                </button>
-              }
-            />
-            <ul className="px-5 py-3">
-              {kitAttention.length === 0 ? (
-                <li className="py-2 text-sm text-muted">Everything is ready and packed.</li>
-              ) : (
-                kitAttention.map((item) => (
-                  <li
-                    key={item.id}
-                    className="py-1.5 flex items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="text-ink truncate">{item.name}</span>
-                    <Badge
-                      tone={
-                        item.condition === 'missing'
-                          ? 'danger'
-                          : item.condition === 'repair'
-                            ? 'warn'
-                            : 'neutral'
-                      }
-                    >
-                      {item.condition === 'missing'
-                        ? 'Missing'
-                        : item.condition === 'repair'
-                          ? 'Needs repair'
-                          : 'Unpacked'}
-                    </Badge>
-                  </li>
-                ))
-              )}
-            </ul>
-          </Panel>
-
           <Panel>
             <PanelHeader
               title="Study and reading"
@@ -559,54 +424,45 @@ export function OverviewView({
               ))}
             </div>
           </Panel>
-        </div>
-      </div>
-    </div>
-  );
-}
 
-function VitalRow({
-  label,
-  current,
-  max,
-  tone,
-  onChange,
-}: {
-  label: string;
-  current: number;
-  max: number;
-  tone: 'emerald' | 'accent';
-  onChange: (delta: number) => void;
-}) {
-  const stepCls =
-    'w-8 h-8 flex items-center justify-center text-base text-body border border-line-strong rounded-md hover:bg-subtle';
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-baseline justify-between text-xs mb-1">
-          <span className="text-muted">{label}</span>
-          <span className="tabular-nums font-semibold text-ink">
-            {current}/{max}
-          </span>
+          <Panel>
+            <PanelHeader
+              title="Projects to build"
+              action={
+                <button type="button" onClick={() => onNavigate('projects')} className={linkCls}>
+                  Open projects
+                </button>
+              }
+            />
+            <ul className="px-5 py-3">
+              {activeProjects.length === 0 ? (
+                <li className="py-2 text-sm text-muted">No open projects. Add an idea to build.</li>
+              ) : (
+                activeProjects.map((proj) => (
+                  <li key={proj.id} className="py-2.5 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-ink truncate">{proj.title}</div>
+                      <div className="text-xs text-muted truncate">
+                        {proj.stack || proj.category}
+                      </div>
+                    </div>
+                    {proj.status === 'building' ? (
+                      <div className="w-24 shrink-0">
+                        <div className="text-right text-xs text-muted tabular-nums mb-1">
+                          {proj.progress}%
+                        </div>
+                        <ProgressBar value={proj.progress} label={`${proj.title} progress`} />
+                      </div>
+                    ) : (
+                      <Badge>Idea</Badge>
+                    )}
+                  </li>
+                ))
+              )}
+            </ul>
+          </Panel>
         </div>
-        <ProgressBar value={max > 0 ? (current / max) * 100 : 0} tone={tone} label={label} />
       </div>
-      <button
-        type="button"
-        onClick={() => onChange(-1)}
-        aria-label={`${label} down 1`}
-        className={stepCls}
-      >
-        −
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange(1)}
-        aria-label={`${label} up 1`}
-        className={stepCls}
-      >
-        +
-      </button>
     </div>
   );
 }

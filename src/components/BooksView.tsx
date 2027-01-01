@@ -60,7 +60,7 @@ export function BooksView({
       {books.length === 0 ? (
         <EmptyState
           title="Your reading list is empty"
-          description="Log fantasy novels, historical references, or textbooks you want to finish and track pages read."
+          description="Add textbooks or anything else you want to finish, and track your pages."
           actionLabel="Add first book"
           onAction={onCreate}
         />

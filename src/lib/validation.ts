@@ -4,12 +4,8 @@ import type {
   AssignmentStatus,
   BookStatus,
   CertificateStatus,
-  CharacterStats,
-  CharacterStatus,
   EventStatus,
   EventType,
-  InventoryCategory,
-  InventoryCondition,
   ProjectDifficulty,
   ProjectStatus,
 } from '../types';
@@ -64,30 +60,6 @@ export function cleanEnum<T extends string>(value: unknown, allowed: readonly T[
     : fallback;
 }
 
-export function cleanSkills(raw: string[] | string): string[] {
-  const list = Array.isArray(raw)
-    ? raw
-    : raw
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-  return list
-    .map((s) => cleanText(s, 80))
-    .filter(Boolean)
-    .slice(0, 20);
-}
-
-export function cleanStats(stats: Partial<CharacterStats> | undefined): CharacterStats {
-  return {
-    might: cleanInt(stats?.might, 0, 100, 10),
-    agility: cleanInt(stats?.agility, 0, 100, 10),
-    intellect: cleanInt(stats?.intellect, 0, 100, 10),
-    presence: cleanInt(stats?.presence, 0, 100, 10),
-    lore: cleanInt(stats?.lore, 0, 100, 10),
-    resolve: cleanInt(stats?.resolve, 0, 100, 10),
-  };
-}
-
 export function makeDocId(prefix: string): string {
   const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || 'item';
   const rand =
@@ -97,9 +69,6 @@ export function makeDocId(prefix: string): string {
   return `${safePrefix}_${rand}`;
 }
 
-export const CHARACTER_STATUSES: readonly CharacterStatus[] = ['active', 'reserve', 'retired'];
-export const INVENTORY_CATEGORIES: readonly InventoryCategory[] = ['weapon', 'armor', 'garb', 'alchemy', 'camp', 'prop'];
-export const INVENTORY_CONDITIONS: readonly InventoryCondition[] = ['ready', 'repair', 'missing'];
 export const EVENT_TYPES: readonly EventType[] = ['larp', 'workshop', 'social', 'prep'];
 export const EVENT_STATUSES: readonly EventStatus[] = ['planned', 'confirmed', 'packed', 'done'];
 export const BOOK_STATUSES: readonly BookStatus[] = ['to_read', 'reading', 'finished'];

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatRelativeDue, formatShortDate } from '../lib/dates';
-import type { CharacterSheet, EventStatus, EventType, ScheduleEvent } from '../types';
+import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../lib/events';
+import type { EventStatus, EventType, ScheduleEvent } from '../types';
 import { btnPrimaryCls, EmptyState, Panel, SegmentedTabs } from './StitchUi';
 
 const STATUS_NEXT: Record<EventStatus, EventStatus> = {
@@ -11,30 +12,20 @@ const STATUS_NEXT: Record<EventStatus, EventStatus> = {
   done: 'planned',
 };
 
-const STATUS_LABELS: Record<EventStatus, string> = {
-  planned: 'Planned',
-  confirmed: 'Confirmed',
-  packed: 'Packed',
-  done: 'Completed',
-};
-
 export function EventsView({
   events,
-  characters,
   onCreate,
   onEdit,
   onDelete,
   onChangeStatus,
 }: {
   events: ScheduleEvent[];
-  characters: CharacterSheet[];
   onCreate: () => void;
   onEdit: (ev: ScheduleEvent) => void;
   onDelete: (ev: ScheduleEvent) => void;
   onChangeStatus: (ev: ScheduleEvent, next: EventStatus) => void;
 }) {
   const [typeFilter, setTypeFilter] = useState<'all' | EventType>('all');
-  const charMap = useMemo(() => new Map(characters.map((c) => [c.id, c.name])), [characters]);
 
   const filtered = useMemo(
     () => (typeFilter === 'all' ? events : events.filter((e) => e.type === typeFilter)),
@@ -47,7 +38,7 @@ export function EventsView({
         <div>
           <h1 className="page-title">Events</h1>
           <p className="text-sm text-muted mt-1">
-            {events.length} scheduled LARP weekends, workshops, tavern nights, and prep sessions.
+            {events.length} event{events.length === 1 ? '' : 's'} on your calendar.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -56,9 +47,9 @@ export function EventsView({
             onChange={setTypeFilter}
             options={[
               { value: 'all', label: 'All' },
-              { value: 'larp', label: 'LARP' },
+              { value: 'larp', label: 'Events' },
               { value: 'workshop', label: 'Workshops' },
-              { value: 'social', label: 'Social' },
+              { value: 'social', label: 'Meetups' },
               { value: 'prep', label: 'Prep' },
             ]}
           />
@@ -71,8 +62,8 @@ export function EventsView({
 
       {events.length === 0 ? (
         <EmptyState
-          title="No events on your schedule"
-          description="Add upcoming LARP weekends, sewing workshops, or packing nights to keep them synced with your 30-day calendar."
+          title="No events yet"
+          description="Add hackathons, interviews, workshops or meetups. They show up on your 30-day calendar."
           actionLabel="Add first event"
           onAction={onCreate}
         />
@@ -99,13 +90,8 @@ export function EventsView({
                     <div className="min-w-0 flex-1 sm:border-l sm:border-dashed sm:border-seam sm:pl-6">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
                         <span className="font-semibold text-accent">
-                          {ev.type === 'larp'
-                            ? 'LARP'
-                            : ev.type.charAt(0).toUpperCase() + ev.type.slice(1)}
+                          {EVENT_TYPE_LABELS[ev.type]}
                         </span>
-                        {ev.characterId && charMap.has(ev.characterId) && (
-                          <span>{charMap.get(ev.characterId)}</span>
-                        )}
                       </div>
                       <h3
                         className={`text-lg font-semibold mt-0.5 ${
@@ -126,7 +112,7 @@ export function EventsView({
                       <button
                         type="button"
                         onClick={() => onChangeStatus(ev, STATUS_NEXT[ev.status])}
-                        title={`Move to ${STATUS_LABELS[STATUS_NEXT[ev.status]]}`}
+                        title={`Move to ${EVENT_STATUS_LABELS[STATUS_NEXT[ev.status]]}`}
                         className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
                           ev.status === 'done'
                             ? 'bg-done-soft border-done-line text-done'
@@ -135,7 +121,7 @@ export function EventsView({
                               : 'bg-surface border-line-strong text-body hover:bg-canvas'
                         }`}
                       >
-                        {STATUS_LABELS[ev.status]}
+                        {EVENT_STATUS_LABELS[ev.status]}
                       </button>
                       <button
                         type="button"

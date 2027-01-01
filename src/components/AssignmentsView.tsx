@@ -63,7 +63,7 @@ export function AssignmentsView({
       {assignments.length === 0 ? (
         <EmptyState
           title="No assignments or projects yet"
-          description="Track class deliverables, essays, labs, and personal craft or coding projects with clear deadlines."
+          description="Track class deliverables, essays, labs, and coding projects with clear deadlines."
           actionLabel="Add first deadline"
           onAction={onCreate}
         />

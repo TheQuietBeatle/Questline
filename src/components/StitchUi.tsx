@@ -207,7 +207,7 @@ export const btnSecondaryCls =
 export const selectCls =
   'px-2.5 py-1.5 text-xs font-medium text-body bg-surface border border-line-strong hover:border-faint rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';
 
-/** Check-off box used by every list: tasks, gear, certificates and projects. */
+/** Check-off box used by every list: tasks, certificates and projects. */
 export function CheckBox({
   checked,
   onToggle,

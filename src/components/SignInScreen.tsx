@@ -1,10 +1,10 @@
 import { BrandLockup } from './Brand';
 
-/** The route from the sign-in art: kit stops above the line, study stops below. */
+/** The route from the sign-in art: events above the line, study below. */
 const STOPS = [
-  { x: 128, y: 398, label: 'Weapon check', side: 'above' },
+  { x: 128, y: 398, label: 'Workshop', side: 'above' },
   { x: 236, y: 318, label: 'Lab report', side: 'below' },
-  { x: 398, y: 268, label: 'Stitching workshop', side: 'above' },
+  { x: 398, y: 268, label: 'Hackathon', side: 'above' },
   { x: 520, y: 168, label: 'Cloud exam', side: 'below' },
 ] as const;
 
@@ -14,7 +14,7 @@ function RouteArt() {
       viewBox="0 0 680 520"
       className="w-full h-auto"
       role="img"
-      aria-label="A stitched route passing a weapon check, a lab report, a stitching workshop and an exam"
+      aria-label="A stitched route passing a workshop, a lab report, a hackathon and an exam, ending at a first job offer"
     >
       <path
         d="M-60 440C40 440 60 404 128 398S200 330 236 318S350 300 398 268S470 176 520 168S600 150 640 78"
@@ -56,7 +56,7 @@ function RouteArt() {
       ))}
       <path d="M640 30L658 66L640 102L622 66Z" fill="var(--color-thread)" />
       <text x="606" y="48" textAnchor="end" fontSize="18" fontWeight="700" fill="#FFFFFF">
-        Winter Skirmish
+        First job offer
       </text>
     </svg>
   );
@@ -78,11 +78,11 @@ export function SignInScreen({
 
         <div className="my-auto py-14 max-w-md">
           <h1 className="text-4xl sm:text-5xl font-bold text-ink tracking-[-0.03em] leading-[1.04]">
-            Pack the kit. Pass the exam.
+            One line from class to career.
           </h1>
           <p className="mt-5 text-lg text-muted leading-relaxed">
-            Your characters, gear, courses and deadlines on one line, so you can see what comes
-            next.
+            Your classes, certificates, projects and deadlines on one line, so you can see what
+            comes next.
           </p>
 
           {error && (
