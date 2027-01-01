@@ -5,7 +5,7 @@ import {
   RefreshCw,
   Unlink,
 } from 'lucide-react';
-import { buildNext30Days, formatRelativeDue, formatShortDate } from '../lib/dates';
+import { buildCalendarMonths, clampMonthCount, formatRelativeDue, formatShortDate } from '../lib/dates';
 import {
   canWriteCalendar,
   isGoogleEventInQuestline,
@@ -48,10 +48,11 @@ export function GoogleMark({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function buildPushableItems(data: WorkspaceData): PushableCalendarItem[] {
-  const days = buildNext30Days();
-  const minDate = days[0]?.dateStr ?? '';
-  const maxDate = days[days.length - 1]?.dateStr ?? '';
+function buildPushableItems(data: WorkspaceData, monthsCount: number): PushableCalendarItem[] {
+  const months = buildCalendarMonths(monthsCount);
+  const minDate = months[0]?.days[0]?.dateStr ?? '';
+  const lastMonth = months[months.length - 1];
+  const maxDate = lastMonth?.days[lastMonth.days.length - 1]?.dateStr ?? '';
   const items: PushableCalendarItem[] = [];
 
   for (const ev of data.events) {
@@ -123,7 +124,9 @@ export function CalendarSyncDrawer({
   open,
   onClose,
   data,
+  monthsCount = 1,
   connected,
+  remembered = false,
   connecting,
   syncing,
   syncError,
@@ -140,7 +143,9 @@ export function CalendarSyncDrawer({
   open: boolean;
   onClose: () => void;
   data: WorkspaceData;
+  monthsCount?: number;
   connected: boolean;
+  remembered?: boolean;
   connecting: boolean;
   syncing: boolean;
   syncError: string;
@@ -154,6 +159,8 @@ export function CalendarSyncDrawer({
   onImportFromGoogle: (events: SyncedGoogleEvent[]) => Promise<void>;
   onPushToGoogle: (items: PushableCalendarItem[]) => Promise<void>;
 }) {
+  const safeMonths = clampMonthCount(monthsCount);
+  const windowLabel = safeMonths === 1 ? 'this month' : `next ${safeMonths} months`;
   const [tab, setTab] = useState<'pull' | 'push'>('pull');
   const [selectedPullIds, setSelectedPullIds] = useState<Set<string>>(new Set());
   const [selectedPushIds, setSelectedPushIds] = useState<Set<string>>(new Set());
@@ -176,7 +183,7 @@ export function CalendarSyncDrawer({
     [googleEvents, data.events],
   );
 
-  const pushableItems = useMemo(() => buildPushableItems(data), [data]);
+  const pushableItems = useMemo(() => buildPushableItems(data, safeMonths), [data, safeMonths]);
   const pushStatus = useMemo(
     () =>
       pushableItems.map((item) => ({
@@ -261,10 +268,13 @@ export function CalendarSyncDrawer({
             <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center">
               <CalendarDays className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-ink">Connect your Google Calendar</h3>
+            <h3 className="text-base font-semibold text-ink">
+              {remembered ? 'Reconnect your Google Calendar' : 'Connect your Google Calendar'}
+            </h3>
             <p className="text-sm text-muted leading-relaxed">
-              Questline will read your upcoming 30-day events so they appear right on your calendar,
-              and let you choose which items to import or send back to Google Calendar.
+              {remembered
+                ? `Questline remembers your Google Calendar setup. Reconnect to refresh events for ${windowLabel}.`
+                : `Questline will read events for ${windowLabel} so they appear right on your calendar, and let you choose which items to import or send back to Google Calendar.`}
             </p>
             <p className="text-xs text-faint">
               You are always asked before anything is added to Google Calendar.
@@ -287,7 +297,13 @@ export function CalendarSyncDrawer({
             className="w-full h-11 inline-flex items-center justify-center gap-2.5 text-sm font-semibold text-ink bg-surface border border-line-strong hover:bg-raised rounded-full press disabled:opacity-60"
           >
             <GoogleMark className="w-4 h-4" />
-            <span>{connecting ? 'Connecting…' : 'Sign in with Google Calendar'}</span>
+            <span>
+              {connecting
+                ? 'Connecting…'
+                : remembered
+                  ? 'Reconnect Google Calendar'
+                  : 'Sign in with Google Calendar'}
+            </span>
           </button>
         </div>
       ) : (
@@ -381,7 +397,7 @@ export function CalendarSyncDrawer({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted tabular-nums">
-                  {newPullEvents.length} new in next 30 days
+                  {newPullEvents.length} new in {windowLabel}
                 </span>
                 {newPullEvents.length > 0 && (
                   <button
@@ -402,7 +418,7 @@ export function CalendarSyncDrawer({
 
               {pullStatus.length === 0 ? (
                 <div className="p-6 text-center rounded-xl border border-dashed border-seam bg-raised text-xs text-muted">
-                  No events found in the next 30 days on this calendar.
+                  No events found in {windowLabel} on this calendar.
                 </div>
               ) : (
                 <div className="border border-line rounded-xl divide-y divide-subtle max-h-[380px] overflow-y-auto stitch-scroll">
@@ -506,7 +522,7 @@ export function CalendarSyncDrawer({
 
               {pushStatus.length === 0 ? (
                 <div className="p-6 text-center rounded-xl border border-dashed border-seam bg-raised text-xs text-muted">
-                  No open Questline events, deadlines, or targets in the next 30 days.
+                  No open Questline events, deadlines, or targets in {windowLabel}.
                 </div>
               ) : (
                 <div className="border border-line rounded-xl divide-y divide-subtle max-h-[340px] overflow-y-auto stitch-scroll">

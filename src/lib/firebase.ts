@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   reauthenticateWithPopup,
+  setPersistence,
   signInWithPopup,
   type User,
 } from 'firebase/auth';
@@ -18,11 +20,25 @@ export const CALENDAR_SCOPES = [
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
-for (const scope of CALENDAR_SCOPES) {
-  googleProvider.addScope(scope);
+// Explicitly persist sign-in across reloads and desktop app restarts.
+void setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+function buildGoogleProvider(loginHint?: string): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  const params: Record<string, string> = {};
+  if (loginHint) {
+    params.login_hint = loginHint;
+  }
+  if (Object.keys(params).length > 0) {
+    provider.setCustomParameters(params);
+  }
+  for (const scope of CALENDAR_SCOPES) {
+    provider.addScope(scope);
+  }
+  return provider;
 }
+
+export const googleProvider = buildGoogleProvider();
 
 // Keep Google Workspace access token strictly in memory (never localStorage/sessionStorage).
 let cachedCalendarToken: string | null = null;
@@ -41,18 +57,21 @@ export function clearCalendarAccessToken(): void {
   cachedCalendarToken = null;
 }
 
-export async function signInWithGoogle(): Promise<{ user: User; accessToken: string | null }> {
-  const result = await signInWithPopup(auth, googleProvider);
+export async function signInWithGoogle(loginHint?: string): Promise<{ user: User; accessToken: string | null }> {
+  const provider = loginHint ? buildGoogleProvider(loginHint) : googleProvider;
+  const result = await signInWithPopup(auth, provider);
   const credential = GoogleAuthProvider.credentialFromResult(result);
   cachedCalendarToken = credential?.accessToken ?? null;
   return { user: result.user, accessToken: cachedCalendarToken };
 }
 
-export async function connectGoogleCalendar(): Promise<string> {
+export async function connectGoogleCalendar(loginHint?: string): Promise<string> {
   const current = auth.currentUser;
+  const hint = loginHint || current?.email || undefined;
+  const provider = buildGoogleProvider(hint);
   const result = current
-    ? await reauthenticateWithPopup(current, googleProvider)
-    : await signInWithPopup(auth, googleProvider);
+    ? await reauthenticateWithPopup(current, provider)
+    : await signInWithPopup(auth, provider);
   const credential = GoogleAuthProvider.credentialFromResult(result);
   if (!credential?.accessToken) {
     throw new Error('Could not obtain Google Calendar access. Please allow pop-ups and try again.');

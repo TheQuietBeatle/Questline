@@ -188,31 +188,46 @@ export async function fetchUpcomingGoogleEvents(
   token: string,
   calendarId = 'primary',
   daysAhead = 30,
+  includeCurrentMonth = false,
 ): Promise<SyncedGoogleEvent[]> {
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-  const endWindowStr = addDaysStr(daysAhead, startOfToday);
+  const startDt = includeCurrentMonth
+    ? new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0)
+    : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+  const clampedDays = Math.max(1, Math.min(220, Math.round(daysAhead)));
+  const endWindowStr = addDaysStr(clampedDays, new Date(now.getFullYear(), now.getMonth(), now.getDate()));
   const [ey, em, ed] = endWindowStr.split('-').map(Number);
   const endOfWindow = new Date(ey, em - 1, ed, 23, 59, 59);
 
-  const params = new URLSearchParams({
-    singleEvents: 'true',
-    orderBy: 'startTime',
-    timeMin: startOfToday.toISOString(),
-    timeMax: endOfWindow.toISOString(),
-    maxResults: '100',
-  });
-
-  const data = await gcalFetch<{ items?: GoogleCalendarRawEvent[] }>(
-    token,
-    `/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
-  );
-
   const out: SyncedGoogleEvent[] = [];
-  for (const raw of Array.isArray(data.items) ? data.items : []) {
-    const parsed = normalizeGoogleEvent(raw);
-    if (parsed) out.push(parsed);
+  let pageToken = '';
+
+  for (let page = 0; page < 4; page += 1) {
+    const params = new URLSearchParams({
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      timeMin: startDt.toISOString(),
+      timeMax: endOfWindow.toISOString(),
+      maxResults: '250',
+    });
+    if (pageToken) {
+      params.set('pageToken', pageToken);
+    }
+
+    const data = await gcalFetch<{ items?: GoogleCalendarRawEvent[]; nextPageToken?: string }>(
+      token,
+      `/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
+    );
+
+    for (const raw of Array.isArray(data.items) ? data.items : []) {
+      const parsed = normalizeGoogleEvent(raw);
+      if (parsed) out.push(parsed);
+    }
+
+    if (!data.nextPageToken) break;
+    pageToken = data.nextPageToken;
   }
+
   return out;
 }
 

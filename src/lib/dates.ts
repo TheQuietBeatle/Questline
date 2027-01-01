@@ -56,6 +56,34 @@ export function isDateInRange(dayStr: string, startStr: string, endStr: string):
   return dayStr >= startStr && dayStr <= end;
 }
 
+export interface CalendarDay {
+  dateStr: string;
+  dayNum: number;
+  monthShort: string;
+  weekdayShort: string;
+  isToday: boolean;
+  isPast: boolean;
+  isWeekend: boolean;
+  offset: number;
+}
+
+export interface CalendarMonthBlock {
+  key: string;
+  label: string;
+  monthShort: string;
+  year: number;
+  monthIndex: number;
+  leading: number;
+  trailing: number;
+  days: CalendarDay[];
+}
+
+export function clampMonthCount(months: number): number {
+  const n = Math.round(Number(months));
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(1, Math.min(6, n));
+}
+
 export function buildNext30Days(): Array<{
   dateStr: string;
   dayNum: number;
@@ -81,3 +109,62 @@ export function buildNext30Days(): Array<{
     };
   });
 }
+
+export function buildCalendarMonths(monthCount: number): CalendarMonthBlock[] {
+  const count = clampMonthCount(monthCount);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayKey = toDateStr(today);
+  const months: CalendarMonthBlock[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const first = new Date(today.getFullYear(), today.getMonth() + i, 1);
+    const year = first.getFullYear();
+    const monthIndex = first.getMonth();
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const leading = first.getDay();
+    const trailing = (7 - ((leading + daysInMonth) % 7)) % 7;
+    const monthShort = first.toLocaleDateString('en-US', { month: 'short' });
+    const label = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const days: CalendarDay[] = [];
+
+    for (let dayNum = 1; dayNum <= daysInMonth; dayNum += 1) {
+      const d = new Date(year, monthIndex, dayNum);
+      const dateStr = toDateStr(d);
+      const dow = d.getDay();
+      const offset = Math.round((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      days.push({
+        dateStr,
+        dayNum,
+        monthShort,
+        weekdayShort: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        isToday: dateStr === todayKey,
+        isPast: dateStr < todayKey,
+        isWeekend: dow === 0 || dow === 6,
+        offset,
+      });
+    }
+
+    months.push({
+      key: `${year}-${String(monthIndex + 1).padStart(2, '0')}`,
+      label,
+      monthShort,
+      year,
+      monthIndex,
+      leading,
+      trailing,
+      days,
+    });
+  }
+
+  return months;
+}
+
+export function getRangeDaysAhead(monthCount: number): number {
+  const months = buildCalendarMonths(monthCount);
+  const lastMonth = months[months.length - 1];
+  const lastDay = lastMonth?.days[lastMonth.days.length - 1];
+  if (!lastDay) return 30;
+  return Math.max(30, lastDay.offset + 1);
+}
+

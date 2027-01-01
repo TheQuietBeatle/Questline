@@ -32,7 +32,7 @@ const NAV_GROUPS: Array<{
     label: 'Workspace',
     items: [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-      { id: 'calendar', label: '30-Day Calendar', icon: CalendarDays },
+      { id: 'calendar', label: 'Calendar', icon: CalendarDays },
       { id: 'advisor', label: 'AI Advisor', icon: Sparkles },
     ],
   },
@@ -55,7 +55,7 @@ const NAV_GROUPS: Array<{
 
 const SECTION_LABELS: Record<NavSection, { group: string; title: string }> = {
   overview: { group: 'Workspace', title: 'Overview' },
-  calendar: { group: 'Workspace', title: '30-Day Calendar' },
+  calendar: { group: 'Workspace', title: 'Calendar' },
   advisor: { group: 'Workspace', title: 'AI Advisor' },
   events: { group: 'Career', title: 'Events' },
   assignments: { group: 'Study', title: 'Assignments' },
