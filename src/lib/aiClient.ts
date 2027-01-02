@@ -119,3 +119,11 @@ export function transcribeImage(
 ): Promise<{ transcript: string }> {
   return transcribeFile(imageBase64, mimeType, mode);
 }
+
+export function parseScheduleFile(
+  fileBase64: string,
+  mimeType: string,
+  today: string,
+): Promise<{ items: unknown[] }> {
+  return postJson<{ items: unknown[] }>('/api/ai/parse-schedule', { fileBase64, mimeType, today });
+}

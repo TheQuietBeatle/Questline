@@ -27,7 +27,7 @@ import {
   type PushableCalendarItem,
   type SyncedGoogleEvent,
 } from './lib/googleCalendar';
-import { addDaysStr, clampMonthCount, getRangeDaysAhead } from './lib/dates';
+import { addDaysStr, clampMonthCount, getRangeDaysAhead, todayStr } from './lib/dates';
 import { clearGoogleEvents, readGoogleEvents, writeGoogleEvents } from './lib/googleEventCache';
 import {
   batchAddCertificates,
@@ -79,6 +79,17 @@ import { CertificatesView } from './components/CertificatesView';
 import { AssignmentsView } from './components/AssignmentsView';
 import { ProjectsView } from './components/ProjectsView';
 import { hasTerminalInbox, saveTerminalInbox } from './lib/terminalInbox';
+import {
+  loadStudyPlan,
+  planTasks,
+  saveStudyTicks,
+  type StudyDone,
+  type StudyPlan,
+} from './lib/studyPlan';
+import { FinalsView } from './components/FinalsView';
+import { PhotoImportDrawer } from './components/PhotoImportDrawer';
+import { draftDates, type ScheduleDraft } from './lib/scheduleImport';
+import { RoadmapsView } from './components/RoadmapsView';
 import { RollingCalendar } from './components/RollingCalendar';
 import { CalendarSyncDrawer } from './components/CalendarSyncDrawer';
 import { AdvisorView } from './components/AdvisorView';
@@ -216,6 +227,49 @@ function QuestlineApp() {
       cancelled = true;
     };
   }, [authReady, user, showToast]);
+
+  // The study plan lives in a private file on this computer, not in the account.
+  const [study, setStudy] = useState<{ plan: StudyPlan; done: StudyDone } | null>(null);
+  useEffect(() => {
+    if (!hasTerminalInbox || !user) return;
+    const load = () => void loadStudyPlan().then(setStudy).catch(console.error);
+    load();
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [user]);
+
+  const handleToggleStudy = async (id: string) => {
+    if (!study) return;
+    const before = study.done;
+    const next = { ...before };
+    if (before[id]) delete next[id];
+    else next[id] = todayStr();
+    const changes: Record<string, string | null> = { [id]: before[id] ? null : todayStr() };
+    // Once a course is half done, its midterm practice stays unlocked.
+    for (const c of study.plan.courses) {
+      const own = planTasks(study.plan).filter((t) => t.course === c.id);
+      if (own.filter((t) => next[t.id]).length * 2 >= own.length && !next[`u_${c.id}`]) {
+        next[`u_${c.id}`] = todayStr();
+        changes[`u_${c.id}`] = todayStr();
+      }
+    }
+    setStudy({ ...study, done: next });
+    try {
+      await saveStudyTicks(changes);
+    } catch (err) {
+      console.error(err);
+      showToast("That tick couldn't be saved, so it was undone. Try again.");
+      setStudy((current) => {
+        if (!current) return current;
+        const undone = { ...current.done };
+        for (const key of Object.keys(changes)) {
+          if (before[key]) undone[key] = before[key];
+          else delete undone[key];
+        }
+        return { ...current, done: undone };
+      });
+    }
+  };
 
   // Pick up items added from the terminal while the app is open.
   useEffect(() => {
@@ -411,6 +465,63 @@ function QuestlineApp() {
     const clamped = clampMonthCount(nextMonths);
     setCalendarMonths(clamped);
     writePref(PREF_CAL_MONTHS, String(clamped));
+  };
+
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const closePhoto = useCallback(() => setPhotoOpen(false), []);
+
+  /** Save the rows checked in the photo drawer. Returns rows that failed, with the weeks that did save. */
+  const handleSaveFromPhoto = async (drafts: ScheduleDraft[]): Promise<Record<string, number>> => {
+    if (!user) return Object.fromEntries(drafts.map((d) => [d.key, 0]));
+    const failed: Record<string, number> = {};
+    let saved = 0;
+    for (const d of drafts) {
+      let weeksSaved = 0;
+      try {
+        for (const { start, end } of draftDates(d)) {
+          const existingId = d.action === 'update' ? d.match?.id : undefined;
+          if (d.kind === 'event') {
+            const before = data.events.find((e) => e.id === existingId);
+            await saveEvent(
+              user.uid,
+              {
+                ...before,
+                title: d.title,
+                startDate: start,
+                endDate: end,
+                timeLabel: d.timeLabel || before?.timeLabel,
+                location: d.location || before?.location,
+                notes: d.notes || before?.notes,
+              },
+              existingId,
+            );
+          } else {
+            const before = data.assignments.find((a) => a.id === existingId);
+            await saveAssignment(
+              user.uid,
+              {
+                ...before,
+                title: d.title,
+                dueDate: start,
+                courseOrProject: d.course || before?.courseOrProject,
+                notes: d.notes || before?.notes,
+              },
+              existingId,
+            );
+          }
+          saved += 1;
+          weeksSaved += 1;
+        }
+      } catch (err) {
+        console.error(err);
+        failed[d.key] = weeksSaved;
+      }
+    }
+    if (saved > 0) {
+      await refreshAll(user.uid).catch(console.error);
+      showToast(`Saved ${saved} item${saved === 1 ? '' : 's'} to your calendar.`);
+    }
+    return failed;
   };
 
   // The sync drawer lists only the months the calendar is showing.
@@ -863,6 +974,7 @@ function QuestlineApp() {
     projects: data.projects.filter((p) => p.status !== 'built').length,
     certificates: data.certificates.filter((c) => c.status !== 'earned').length,
     books: data.books.filter((b) => b.status === 'reading').length,
+    finals: study ? planTasks(study.plan).filter((t) => !study.done[t.id]).length : 0,
   };
 
   return (
@@ -874,6 +986,7 @@ function QuestlineApp() {
       userPhoto={profile?.photoURL || user.photoURL || ''}
       onSignOut={handleSignOut}
       counts={navCounts}
+      hidden={study ? [] : ['finals']}
     >
       {loadingData ? (
         <div className="space-y-4 animate-pulse">
@@ -938,6 +1051,16 @@ function QuestlineApp() {
             />
           )}
 
+          {activeNav === 'roadmaps' && <RoadmapsView onNotice={showToast} />}
+
+          {activeNav === 'finals' && study && (
+            <FinalsView
+              plan={study.plan}
+              done={study.done}
+              onToggle={(id) => void handleToggleStudy(id)}
+            />
+          )}
+
           {activeNav === 'assignments' && (
             <AssignmentsView
               assignments={data.assignments}
@@ -963,6 +1086,7 @@ function QuestlineApp() {
 
           {activeNav === 'calendar' && (
             <RollingCalendar
+              onAddFromPhoto={() => setPhotoOpen(true)}
               data={data}
               onNavigate={setActiveNav}
               onAddEventOnDate={(d) => openQuickCreate('event', d)}
@@ -1008,6 +1132,13 @@ function QuestlineApp() {
         onSubmitCertificate={submitCertificate}
         onSubmitAssignment={submitAssignment}
         onSubmitProject={submitProject}
+      />
+
+      <PhotoImportDrawer
+        open={photoOpen}
+        onClose={closePhoto}
+        data={data}
+        onSave={handleSaveFromPhoto}
       />
 
       <CalendarSyncDrawer

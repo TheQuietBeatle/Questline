@@ -88,7 +88,7 @@ async function fetchOwnerSubcollection<T>(uid: string, sub: string, maxRows = 10
 export async function loadWorkspaceData(uid: string): Promise<WorkspaceData> {
   const [events, books, certificates, projects, assignments, aiInsights] =
     await Promise.all([
-      fetchOwnerSubcollection<ScheduleEvent>(uid, 'events', 200),
+      fetchOwnerSubcollection<ScheduleEvent>(uid, 'events', 1000),
       fetchOwnerSubcollection<BookEntry>(uid, 'books', 100),
       fetchOwnerSubcollection<CertificateGoal>(uid, 'certificates', 250),
       fetchOwnerSubcollection<ProjectIdea>(uid, 'projects', 200),

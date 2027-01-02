@@ -5,11 +5,15 @@ Double-click this file (or run `pythonw.exe questline.pyw`) to launch Questline
 in its own Microsoft Edge (or Chrome) app window.
 
 Run with `--shortcut` to create a Desktop shortcut using Questline's icon.
+Run with `--preview-loading` to see the loading screen without building anything.
 """
 
 from __future__ import annotations
 
+import base64
 import collections
+import contextlib
+import ctypes
 import datetime as _dt
 import os
 from pathlib import Path
@@ -24,12 +28,15 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+import zipfile
 
 try:
     import tkinter as tk
+    from tkinter import font as tkfont
     from tkinter import messagebox, ttk
 except Exception:  # pragma: no cover - fallback only if Tcl/Tk missing
     tk = None  # type: ignore[assignment]
+    tkfont = None  # type: ignore[assignment]
     messagebox = None  # type: ignore[assignment]
     ttk = None  # type: ignore[assignment]
 
@@ -44,6 +51,7 @@ MIN_NODE_MAJOR = 22
 PROJECT_DIR = Path(__file__).resolve().parent
 LOG_FILE = PROJECT_DIR / "questline.log"
 ICON_PNG = PROJECT_DIR / "public" / "pwa-192x192.png"
+LOADING_FRAMES = PROJECT_DIR / "launcher" / "loading-screen.zip"
 
 IS_WINDOWS = sys.platform == "win32"
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if IS_WINDOWS else 0
@@ -329,6 +337,166 @@ def _run_hidden_command(cmd: list[str], env: dict[str, str]) -> tuple[int, str]:
     return proc.returncode, _redact(combined)
 
 
+@contextlib.contextmanager
+def _sharp_window():
+    """Let windows made inside use real screen pixels, so they aren't blurry when scaled."""
+    previous = None
+    if IS_WINDOWS:
+        try:
+            user32 = ctypes.windll.user32
+            user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+            user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+            previous = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))
+        except (AttributeError, OSError):
+            previous = None
+    try:
+        yield
+    finally:
+        if previous:
+            ctypes.windll.user32.SetThreadDpiAwarenessContext(previous)
+
+
+def _screen_scale() -> float:
+    if IS_WINDOWS:
+        try:
+            return max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96)
+        except (AttributeError, OSError):
+            pass
+    return 1.0
+
+
+def _animations_on() -> bool:
+    """Follow the Windows "Animation effects" setting."""
+    if IS_WINDOWS:
+        try:
+            value = ctypes.c_int(1)
+            if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(value), 0):
+                return bool(value.value)
+        except (AttributeError, OSError):
+            pass
+    return True
+
+
+class LoadingScreen:
+    """A sleepy compass that breathes while Questline installs or builds."""
+
+    BACKGROUND = "#1F4480"
+    SOFT = "#BCCBE3"
+    BREATH_SECONDS = 4.0
+
+    def __init__(self, root: tk.Tk) -> None:
+        self.root = root
+        self.started = time.monotonic()
+        self.timer: str | None = None
+        self.shown = -1
+        self.names: list[str] = []
+        self.frames: dict[int, tk.PhotoImage] = {}
+        self.archive: zipfile.ZipFile | None = None
+
+        scale = min(1.5, _screen_scale())
+        size = next((s for s in (100, 125, 150) if s / 100 >= scale - 0.01), 150)
+        px = lambda value: round(value * size / 100)  # noqa: E731
+
+        root.title("Questline")
+        root.configure(bg=self.BACKGROUND)
+        root.resizable(False, False)
+        try:
+            self.icon = tk.PhotoImage(file=str(ICON_PNG))
+            root.iconphoto(True, self.icon)
+        except tk.TclError:
+            pass
+
+        installed = set(tkfont.families(root))
+        family = next(
+            (
+                name
+                for name in ("SF Pro Display", "Segoe UI Variable Display", "Segoe UI")
+                if name in installed
+            ),
+            "TkDefaultFont",
+        )
+
+        # Negative font sizes are pixels, so text and picture grow together.
+        def label(size_px: int, color: str, weight: str = "normal", **options) -> tk.Label:
+            return tk.Label(
+                root,
+                bg=self.BACKGROUND,
+                fg=color,
+                font=(family, -px(size_px), weight),
+                wraplength=px(440),
+                **options,
+            )
+
+        label(34, "#FFFFFF", "bold", text="Take a breath").pack(pady=(px(44), 0))
+        self.status = tk.StringVar(value="Preparing first-time setup…")
+        label(16, self.SOFT, textvariable=self.status).pack(pady=(px(8), 0))
+        self.picture = tk.Label(root, bg=self.BACKGROUND, bd=0, highlightthickness=0)
+        self.picture.pack(pady=(px(10), 0))
+        self.cue = tk.StringVar(value="Breathe in")
+        label(20, "#FFFFFF", textvariable=self.cue).pack(pady=(px(4), 0))
+        label(13, self.SOFT, text="Questline opens by itself when it's ready.").pack(
+            side="bottom", pady=(0, px(28))
+        )
+
+        try:
+            self.archive = zipfile.ZipFile(LOADING_FRAMES)
+            self.names = sorted(n for n in self.archive.namelist() if n.startswith(f"{size}/"))
+        except (OSError, zipfile.BadZipFile) as exc:
+            log_message("WARN", f"Loading picture not available: {exc!r}")
+
+        _center_window(root, px(520), px(560))
+        if _animations_on():
+            self._tick()
+        else:
+            self.cue.set("")
+            self._show(len(self.names) - 1)
+
+    def _show(self, index: int) -> None:
+        if not self.names or index == self.shown or self.archive is None:
+            return
+        try:
+            if index not in self.frames:
+                data = base64.b64encode(self.archive.read(self.names[index]))
+                self.frames[index] = tk.PhotoImage(master=self.root, data=data)
+            self.picture.configure(image=self.frames[index])
+            self.shown = index
+        except (OSError, KeyError, zipfile.BadZipFile, tk.TclError) as exc:
+            log_message("WARN", f"Loading picture stopped: {exc!r}")
+            self.names = []
+
+    def _tick(self) -> None:
+        breath, along = divmod((time.monotonic() - self.started) / self.BREATH_SECONDS, 1)
+        breathing_in = int(breath) % 2 == 0
+        eased = along * along * (3 - 2 * along)
+        self._show(round((eased if breathing_in else 1 - eased) * (len(self.names) - 1)))
+        cue = "Breathe in" if breathing_in else "Breathe out"
+        if self.cue.get() != cue:
+            self.cue.set(cue)
+        self.timer = self.root.after(33, self._tick)
+
+    def close(self) -> None:
+        if self.timer is not None:
+            self.root.after_cancel(self.timer)
+            self.timer = None
+        if self.archive is not None:
+            self.archive.close()
+            self.archive = None
+        self.root.destroy()
+
+
+def preview_loading_screen(seconds: int = 16) -> None:
+    """Show the loading screen on its own, without installing or building anything."""
+    if tk is None:
+        return
+    with _sharp_window():
+        root = tk.Tk()
+        screen = LoadingScreen(root)
+        screen.status.set("Building Questline for desktop use…")
+        root.protocol("WM_DELETE_WINDOW", screen.close)
+        root.after(seconds * 1000, screen.close)
+        root.mainloop()
+
+
 def run_first_time_setup(node_path: Path) -> bool:
     do_install = needs_install()
     do_build = do_install or needs_build()
@@ -360,45 +528,43 @@ def run_first_time_setup(node_path: Path) -> bool:
                 return False
         return True
 
+    with _sharp_window():
+        _run_setup_window(npm_cmd, env, do_install, do_build, result)
+
+    if not result["ok"]:
+        show_error(
+            str(result["title"]),
+            str(result["message"]),
+            str(result["detail"]),
+        )
+        return False
+    return True
+
+
+def _run_setup_window(
+    npm_cmd: list[str],
+    env: dict[str, str],
+    do_install: bool,
+    do_build: bool,
+    result: dict[str, object],
+) -> None:
     root = tk.Tk()
-    root.title("Setting up Questline")
-    root.resizable(False, False)
     root.protocol("WM_DELETE_WINDOW", lambda: None)
     try:
         root.attributes("-topmost", True)
     except tk.TclError:
         pass
-
-    frame = ttk.Frame(root, padding=20)
-    frame.pack(fill="both", expand=True)
-
-    ttk.Label(
-        frame,
-        text="Setting up Questline",
-        font=("Segoe UI", 11, "bold"),
-    ).pack(anchor="w")
-
-    status_var = tk.StringVar(value="Preparing first-time setup…")
-    ttk.Label(frame, textvariable=status_var, wraplength=340, justify="left").pack(
-        anchor="w", pady=(6, 12)
-    )
-
-    bar = ttk.Progressbar(frame, mode="indeterminate", length=340)
-    bar.pack(fill="x")
-    bar.start(12)
-
-    _center_window(root, 385, 130)
+    screen = LoadingScreen(root)
 
     def set_status(text: str) -> None:
         try:
-            root.after(0, status_var.set, text)
+            root.after(0, screen.status.set, text)
         except tk.TclError:
             pass
 
     def finish() -> None:
         try:
-            bar.stop()
-            root.destroy()
+            screen.close()
         except tk.TclError:
             pass
 
@@ -455,15 +621,6 @@ def run_first_time_setup(node_path: Path) -> bool:
 
     threading.Thread(target=worker, daemon=True).start()
     root.mainloop()
-
-    if not result["ok"]:
-        show_error(
-            str(result["title"]),
-            str(result["message"]),
-            str(result["detail"]),
-        )
-        return False
-    return True
 
 
 def is_port_in_use(host: str = HOST, port: int = PORT) -> bool:
@@ -723,6 +880,9 @@ def create_desktop_shortcut() -> None:
 def main() -> int:
     if "--shortcut" in sys.argv[1:]:
         create_desktop_shortcut()
+        return 0
+    if "--preview-loading" in sys.argv[1:]:
+        preview_loading_screen()
         return 0
 
     try:

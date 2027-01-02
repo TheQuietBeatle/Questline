@@ -5,6 +5,8 @@ import {
   CalendarDays,
   CalendarClock,
   CheckSquare,
+  GraduationCap,
+  Map as MapIcon,
   Code2,
   LayoutDashboard,
   LogOut,
@@ -39,6 +41,7 @@ const NAV_GROUPS: Array<{
   {
     label: 'Study',
     items: [
+      { id: 'finals', label: 'Finals', icon: GraduationCap },
       { id: 'assignments', label: 'Assignments', icon: CheckSquare },
       { id: 'certificates', label: 'Certificates', icon: Award },
       { id: 'books', label: 'Books', icon: BookOpen },
@@ -47,6 +50,7 @@ const NAV_GROUPS: Array<{
   {
     label: 'Career',
     items: [
+      { id: 'roadmaps', label: 'Roadmaps', icon: MapIcon },
       { id: 'projects', label: 'Projects', icon: Code2 },
       { id: 'events', label: 'Events', icon: CalendarClock },
     ],
@@ -58,7 +62,9 @@ const SECTION_LABELS: Record<NavSection, { group: string; title: string }> = {
   calendar: { group: 'Workspace', title: 'Calendar' },
   advisor: { group: 'Workspace', title: 'AI Advisor' },
   events: { group: 'Career', title: 'Events' },
+  finals: { group: 'Study', title: 'Finals' },
   assignments: { group: 'Study', title: 'Assignments' },
+  roadmaps: { group: 'Career', title: 'Roadmaps' },
   projects: { group: 'Career', title: 'Projects' },
   certificates: { group: 'Study', title: 'Certificates' },
   books: { group: 'Study', title: 'Books' },
@@ -90,6 +96,7 @@ export function AppShell({
   userPhoto,
   onSignOut,
   counts,
+  hidden = [],
   children,
 }: {
   active: NavSection;
@@ -99,6 +106,8 @@ export function AppShell({
   userPhoto: string;
   onSignOut: () => void;
   counts: Partial<Record<NavSection, number>>;
+  /** Sections with nothing to show on this computer. */
+  hidden?: NavSection[];
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -137,7 +146,7 @@ export function AppShell({
             <div key={group.label} className="pl-9">
               <div className="px-3 mb-1.5 text-xs font-medium text-muted">{group.label}</div>
               <div className="space-y-0.5">
-                {group.items.map((item) => {
+                {group.items.filter((item) => !hidden.includes(item.id)).map((item) => {
                   const Icon = item.icon;
                   const isActive = active === item.id;
                   const count = counts[item.id];

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Plus, RefreshCw } from 'lucide-react';
+import { Camera, ExternalLink, Plus, RefreshCw } from 'lucide-react';
 import {
   buildCalendarMonths,
   clampMonthCount,
@@ -13,7 +13,7 @@ import { EVENT_TYPE_LABELS } from '../lib/events';
 import { isGoogleEventInQuestline, type SyncedGoogleEvent } from '../lib/googleCalendar';
 import type { NavSection, WorkspaceData } from '../types';
 import { GoogleMark } from './CalendarSyncDrawer';
-import { btnSecondaryCls, Panel, PanelHeader, SegmentedTabs, selectCls } from './StitchUi';
+import { btnSecondaryCls, Panel, PanelHeader, selectCls } from './StitchUi';
 
 export type CalendarItemKind = 'event' | 'assignment' | 'certificate' | 'book' | 'google';
 
@@ -162,6 +162,7 @@ export function RollingCalendar({
   googleSavedAt = null,
   googleSyncing = false,
   onOpenSync,
+  onAddFromPhoto,
   onImportGoogleEvent,
 }: {
   data: WorkspaceData;
@@ -177,6 +178,7 @@ export function RollingCalendar({
   googleSavedAt?: number | null;
   googleSyncing?: boolean;
   onOpenSync?: () => void;
+  onAddFromPhoto?: () => void;
   onImportGoogleEvent?: (ev: SyncedGoogleEvent) => Promise<void>;
 }) {
   const safeMonthsCount = clampMonthCount(monthsCount);
@@ -216,6 +218,26 @@ export function RollingCalendar({
     () => entries.filter((e) => e.dateStr >= rangeStart && e.dateStr <= rangeEnd && !e.done).length,
     [entries, rangeStart, rangeEnd],
   );
+
+  const filterOptions: Array<{ value: 'all' | CalendarItemKind; label: string }> = [
+    { value: 'all', label: 'All items' },
+    { value: 'event', label: 'Events' },
+    { value: 'assignment', label: 'Deadlines' },
+    { value: 'certificate', label: 'Certificates' },
+    { value: 'book', label: 'Books' },
+  ];
+  if (googleConnected || googleEvents.length > 0) {
+    filterOptions.push({ value: 'google', label: 'Google' });
+  }
+  const openCounts = useMemo(() => {
+    const counts: Partial<Record<'all' | CalendarItemKind, number>> = {};
+    for (const e of allEntries) {
+      if (e.done || e.dateStr < rangeStart || e.dateStr > rangeEnd) continue;
+      counts.all = (counts.all ?? 0) + 1;
+      counts[e.kind] = (counts[e.kind] ?? 0) + 1;
+    }
+    return counts;
+  }, [allEntries, rangeStart, rangeEnd]);
 
   const rangeLabel =
     months.length === 1
@@ -283,6 +305,12 @@ export function RollingCalendar({
                 <span>{isBusy ? 'Refreshing…' : 'Refresh'}</span>
               </button>
             )}
+            {onAddFromPhoto && (
+              <button type="button" onClick={onAddFromPhoto} className={btnSecondaryCls}>
+                <Camera className="w-3.5 h-3.5" />
+                <span>Add from photo</span>
+              </button>
+            )}
             {onOpenSync && (
               <button type="button" onClick={onOpenSync} className={btnSecondaryCls}>
                 {googleSyncing ? (
@@ -296,35 +324,20 @@ export function RollingCalendar({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedTabs
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'all', label: 'All items' },
-              { value: 'event', label: 'Events' },
-              { value: 'assignment', label: 'Deadlines' },
-              { value: 'certificate', label: 'Certificates' },
-              { value: 'book', label: 'Books' },
-              ...(googleConnected || googleEvents.length > 0 ? [{ value: 'google' as const, label: 'Google' }] : []),
-            ]}
-          />
-
-          {months.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="Jump to month">
-              {months.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => scrollToMonth(m.key)}
-                  className="px-2.5 py-1 text-2xs font-medium text-muted bg-surface border border-line hover:text-ink hover:border-line-strong rounded-full transition-colors"
-                >
-                  {m.monthShort}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {months.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Jump to month">
+            {months.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => scrollToMonth(m.key)}
+                className="px-2.5 py-1 text-2xs font-medium text-muted bg-surface border border-line hover:text-ink hover:border-line-strong rounded-full transition-colors"
+              >
+                {m.monthShort}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
@@ -457,75 +470,112 @@ export function RollingCalendar({
           })}
         </div>
 
-        <Panel className="xl:sticky xl:top-24">
-          <PanelHeader
-            title={formatShortDate(selectedDate)}
-            meta={formatRelativeDue(selectedDate)}
-          />
-          <div className="p-5">
-            {selectedItems.length === 0 ? (
-              <p className="text-sm text-muted">Nothing on this day.</p>
-            ) : (
-              <ul className="space-y-4">
-                {selectedItems.map((item) => (
-                  <li key={item.id} className={`pl-3 border-l-[3px] ${KIND_META[item.kind].edge}`}>
-                    <div className={`text-2xs font-semibold ${KIND_META[item.kind].text}`}>
-                      {KIND_META[item.kind].label}
-                      {item.done ? ', done' : ''}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (item.googleEvent?.htmlLink) return;
-                        onNavigate(item.targetNav);
-                      }}
-                      className={`mt-0.5 text-left text-base leading-snug font-semibold hover:text-accent hover:underline underline-offset-2 ${
-                        item.done ? 'line-through text-faint' : 'text-ink'
-                      } ${item.googleEvent ? 'cursor-default hover:text-ink hover:no-underline' : ''}`}
-                    >
-                      {item.title}
-                    </button>
-                    <p className="text-xs text-muted mt-0.5">{item.subtitle}</p>
-                    {item.googleEvent && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-2xs font-medium">
-                        {onImportGoogleEvent && (
-                          <button
-                            type="button"
-                            onClick={() => void onImportGoogleEvent(item.googleEvent!)}
-                            className="text-accent hover:underline underline-offset-2"
-                          >
-                            Import to Events
-                          </button>
-                        )}
-                        {item.googleEvent.htmlLink && (
-                          <a
-                            href={item.googleEvent.htmlLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-muted hover:text-ink"
-                          >
-                            <span>Open in Google</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
+        <aside className="space-y-6 min-w-0 xl:sticky xl:top-24">
+          <Panel>
+            <PanelHeader
+              title={formatShortDate(selectedDate)}
+              meta={formatRelativeDue(selectedDate)}
+            />
+            <div className="p-5">
+              {selectedItems.length === 0 ? (
+                <p className="text-sm text-muted">Nothing on this day.</p>
+              ) : (
+                <ul className="space-y-4 max-h-[38vh] overflow-y-auto stitch-scroll">
+                  {selectedItems.map((item) => (
+                    <li key={item.id} className={`pl-3 border-l-[3px] ${KIND_META[item.kind].edge}`}>
+                      <div className={`text-2xs font-semibold ${KIND_META[item.kind].text}`}>
+                        {KIND_META[item.kind].label}
+                        {item.done ? ', done' : ''}
                       </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {onAddEventOnDate && (
-              <button
-                type="button"
-                onClick={() => onAddEventOnDate(selectedDate)}
-                className={`${btnSecondaryCls} mt-5 w-full`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add event on {formatShortDate(selectedDate)}</span>
-              </button>
-            )}
-          </div>
-        </Panel>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (item.googleEvent?.htmlLink) return;
+                          onNavigate(item.targetNav);
+                        }}
+                        className={`mt-0.5 text-left text-base leading-snug font-semibold hover:text-accent hover:underline underline-offset-2 ${
+                          item.done ? 'line-through text-faint' : 'text-ink'
+                        } ${item.googleEvent ? 'cursor-default hover:text-ink hover:no-underline' : ''}`}
+                      >
+                        {item.title}
+                      </button>
+                      <p className="text-xs text-muted mt-0.5">{item.subtitle}</p>
+                      {item.googleEvent && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-3 text-2xs font-medium">
+                          {onImportGoogleEvent && (
+                            <button
+                              type="button"
+                              onClick={() => void onImportGoogleEvent(item.googleEvent!)}
+                              className="text-accent hover:underline underline-offset-2"
+                            >
+                              Import to Events
+                            </button>
+                          )}
+                          {item.googleEvent.htmlLink && (
+                            <a
+                              href={item.googleEvent.htmlLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-muted hover:text-ink"
+                            >
+                              <span>Open in Google</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {onAddEventOnDate && (
+                <button
+                  type="button"
+                  onClick={() => onAddEventOnDate(selectedDate)}
+                  className={`${btnSecondaryCls} mt-5 w-full`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add event on {formatShortDate(selectedDate)}</span>
+                </button>
+              )}
+            </div>
+          </Panel>
+
+          <Panel>
+            <PanelHeader title="Show" meta="Open items in these months" />
+            <div className="p-2.5 space-y-0.5" role="group" aria-label="Show on calendar">
+              {filterOptions.map((opt) => {
+                const active = opt.value === filter;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(opt.value)}
+                    className={`w-full h-10 px-3 flex items-center gap-3 rounded-xl text-sm text-left transition-colors ${
+                      active
+                        ? 'bg-accent-soft text-accent font-semibold'
+                        : 'text-ink hover:bg-raised'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                        opt.value === 'all' ? 'border-2 border-current' : KIND_META[opt.value].dot
+                      }`}
+                    />
+                    <span className="flex-1 truncate">{opt.label}</span>
+                    <span
+                      className={`text-xs tabular-nums ${active ? 'text-accent' : 'text-muted'}`}
+                    >
+                      {openCounts[opt.value] ?? 0}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Panel>
+        </aside>
       </div>
     </div>
   );

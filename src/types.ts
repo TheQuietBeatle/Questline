@@ -7,6 +7,8 @@ export type NavSection =
   | 'certificates'
   | 'projects'
   | 'assignments'
+  | 'finals'
+  | 'roadmaps'
   | 'calendar'
   | 'advisor';
 
